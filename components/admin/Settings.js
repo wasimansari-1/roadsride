@@ -184,6 +184,14 @@ export default function Settings() {
           </label>
         </Card>
 
+        <Card title="Shipping & return policy">
+          <p className="-mt-1 text-xs text-muted">Shown as the last fold-out section on every product page. Leave the text empty to hide it.</p>
+          <Field label="Section title"><input value={s.policyTitle || ""} maxLength={80} onChange={set("policyTitle")} className="input" placeholder="Shipping & Return Policy" /></Field>
+          <Field label="Text" hint="Empty line = new paragraph. Start lines with - to make a list.">
+            <textarea rows={6} value={s.policyText || ""} onChange={set("policyText")} className="input resize-y" placeholder={"- Free delivery on orders above ₹1000\n- Dispatched within 1 day\n- 10-day easy returns"} />
+          </Field>
+        </Card>
+
         <Card title="Social links">
           <Field label="Instagram URL"><input value={s.instagram} onChange={set("instagram")} className="input" placeholder="https://instagram.com/..." /></Field>
           <Field label="Facebook URL"><input value={s.facebook} onChange={set("facebook")} className="input" placeholder="https://facebook.com/..." /></Field>

@@ -5,7 +5,7 @@ import { getSettings } from "@/lib/store";
 import { payuConfig } from "@/lib/payu";
 import { otpChannels } from "@/lib/otp-send";
 import { DEFAULT_SETTINGS } from "@/lib/seed-data";
-import { readJson, str, num, isEmail } from "@/lib/validate";
+import { readJson, str, num, isEmail, text } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export const PUT = adminOnly(async (req) => {
     if (typeof def === "number") s[k] = num(b[k]);
     else if (typeof def === "boolean") s[k] = !!b[k];
     else if (Array.isArray(def)) s[k] = (Array.isArray(b[k]) ? b[k] : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 30);
-    else s[k] = str(b[k], 300);
+    else s[k] = k === "policyText" ? text(b[k], 4000) : str(b[k], 300);
   }
   if (s.smtpUser !== undefined) {
     s.smtpUser = s.smtpUser.trim().toLowerCase();

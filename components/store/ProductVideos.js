@@ -6,12 +6,12 @@ import { ytEmbed, ytThumb } from "@/lib/youtube";
 
 // YouTube videos under the description. Only a thumbnail loads until the customer taps play,
 // so the page stays fast; Shorts are shown tall, other videos wide.
-export default function ProductVideos({ videos, title, name }) {
+export default function ProductVideos({ videos, title, name, className = "mt-8" }) {
   const [playing, setPlaying] = useState(null);
   if (!videos?.length) return null;
   return (
-    <div className="mt-8">
-      <h2 className="mb-3 text-lg font-semibold">{title || "Watch it in action"}</h2>
+    <div className={className}>
+      {title && <h3 className="mb-3 font-semibold text-ink">{title}</h3>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {videos.map((v, i) => (
           <div

@@ -13,7 +13,7 @@ import { Img, Price, QtyStepper, SectionHead, Stars } from "./ui";
 import { inr } from "@/lib/format";
 import { defaultPackLabel, findPack } from "@/lib/packs";
 import { relatedFor } from "@/lib/related";
-import ProductVideos from "./ProductVideos";
+import ProductInfo from "./ProductInfo";
 
 const Reviews = dynamic(() => import("./Reviews"), { ssr: false });
 
@@ -207,42 +207,7 @@ export default function ProductDetail({ slug }) {
             </div>
           )}
 
-          {product.description && (
-            <div className="mt-8">
-              <h2 className="mb-3 text-lg font-semibold">Description</h2>
-              <div className="space-y-3 text-[15px] leading-relaxed text-muted">
-                {product.description.split(/\n{2,}/).map((para, i) => (
-                  <p key={i} className="whitespace-pre-line">{para}</p>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <ProductVideos videos={product.videos} title={product.videosTitle} name={product.name} />
-
-          {product.descImages?.length > 0 && (
-            <div className="mt-6 space-y-3">
-              {product.descImages.map((src, i) => (
-                // Banners keep their own shape, so a plain lazy <img> is used instead of a fixed-ratio box.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={src + i} src={src} alt={`${product.name} – details ${i + 1}`} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border border-line bg-white" />
-              ))}
-            </div>
-          )}
-
-          {product.specs?.length > 0 && (
-            <div className="mt-8">
-              <h2 className="mb-3 text-lg font-semibold">Specifications</h2>
-              <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
-                {product.specs.map((s) => (
-                  <div key={s.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-4 py-3 text-sm">
-                    <dt className="text-muted">{s.label}</dt>
-                    <dd className="font-medium">{s.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
+          <ProductInfo product={product} settings={settings} />
         </div>
       </section>
 

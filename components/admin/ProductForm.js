@@ -13,7 +13,7 @@ import { parseYouTube, ytThumb } from "@/lib/youtube";
 const BLANK = {
   name: "", slug: "", category: "", sku: "", price: "", mrp: "", stock: 50, sort: 10, badge: "",
   featured: false, codAdvance: false, active: true, images: [], variants: [], highlights: [], description: "", specs: [],
-  descImages: [], offerHeading: "", defaultPack: "", related: [], videos: [], videosTitle: "",
+  descImages: [], offerHeading: "", defaultPack: "", related: [], videos: [], videosTitle: "", sections: [],
 };
 
 const BLANK_PACK = { label: "", price: "", mrp: "", badge: "", badgeTone: "yellow", items: [], gifts: [] };
@@ -189,7 +189,7 @@ export default function ProductForm({ id }) {
             )}
           </Section>
 
-          <Section title="Description">
+          <Section title="Product Details" subtitle="First fold-out section on the product page. Highlights stay visible above all sections.">
             <F label="Highlights" hint="One point per line. Shown as a checklist on the product page.">
               <textarea
                 rows={6}
@@ -198,7 +198,7 @@ export default function ProductForm({ id }) {
                 className="input resize-y"
               />
             </F>
-            <F label="Full description" hint="Leave an empty line between paragraphs." className="mt-4">
+            <F label="Full description" hint="Leave an empty line between paragraphs. Start lines with - to make a list." className="mt-4">
               <textarea rows={7} value={p.description} onChange={(e) => set("description", e.target.value)} className="input resize-y" />
             </F>
             <div className="mt-4">
@@ -208,11 +208,17 @@ export default function ProductForm({ id }) {
             </div>
           </Section>
 
-          <Section title="YouTube videos" subtitle="Paste YouTube or Shorts links. Shown under the description on the product page. Up to 8. Tall = Shorts, Wide = normal videos.">
+          <Section title="YouTube videos" subtitle="Paste YouTube or Shorts links. Shown inside Product Details, after the description. Up to 8. Tall = Shorts, Wide = normal videos.">
             <F label="Heading above the videos">
               <input value={p.videosTitle || ""} maxLength={80} placeholder="Watch it in action" onChange={(e) => set("videosTitle", e.target.value)} className="input" />
             </F>
-            <VideoEditor videos={p.videos || []} onChange={(v) => set("videos", v)} />
+            <div className="mt-4">
+              <VideoEditor videos={p.videos || []} onChange={(v) => set("videos", v)} />
+            </div>
+          </Section>
+
+          <Section title="More sections" subtitle="Extra fold-out sections like “How To Use” or “What's Included”. Each can have text, images and YouTube videos. Up to 8.">
+            <SectionsEditor sections={p.sections || []} onChange={(v) => set("sections", v)} onBusy={setUploading} />
           </Section>
 
           <Section title="Specifications" subtitle="For example Material, Size, Weight, In the box.">
@@ -600,7 +606,7 @@ function VideoEditor({ videos, onChange }) {
   const edit = (i, patch) => onChange(videos.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   return (
-    <div className="mt-4 space-y-3">
+    <div className="space-y-3">
       {videos.length > 0 && (
         <ol className="divide-y divide-line rounded-lg border border-line">
           {videos.map((v, i) => (
@@ -674,6 +680,71 @@ function VideoEditor({ videos, onChange }) {
           {msg && <p className="mt-1.5 text-xs text-err">{msg}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+// Extra fold-out sections for the product page.
+function SectionsEditor({ sections, onChange, onBusy }) {
+  const edit = (i, patch) => onChange(sections.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const move = (i, d) => {
+    const next = [...sections];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+  };
+  const suggestions = ["How To Use", "What's Included", "Why Choose This", "Care Instructions", "FAQs"].filter((t) => !sections.some((x) => x.title === t));
+
+  return (
+    <div className="space-y-4">
+      {sections.map((sec, i) => (
+        <div key={i} className="rounded-lg border border-line p-3">
+          <div className="flex items-end gap-2">
+            <F label={`Section ${i + 1} title`} className="flex-1">
+              <input value={sec.title} maxLength={80} onChange={(e) => edit(i, { title: e.target.value })} placeholder="How To Use" className="input" />
+            </F>
+            <span className="mb-1 flex shrink-0">
+              <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="flex h-9 w-7 items-center justify-center rounded text-muted hover:bg-ink/5 disabled:opacity-30" aria-label="Move section up">
+                <ChevronUp className="h-4 w-4" />
+              </button>
+              <button type="button" disabled={i === sections.length - 1} onClick={() => move(i, 1)} className="flex h-9 w-7 items-center justify-center rounded text-muted hover:bg-ink/5 disabled:opacity-30" aria-label="Move section down">
+                <ChevronDown className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => (!sec.text && !sec.images?.length && !sec.videos?.length) || confirm(`Delete the section “${sec.title || "Untitled"}”?`) ? onChange(sections.filter((_, j) => j !== i)) : null}
+                className="flex h-9 w-9 items-center justify-center rounded text-muted hover:bg-rose-50 hover:text-err"
+                aria-label="Delete section"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </span>
+          </div>
+          <F label="Text" hint="Empty line = new paragraph. Start lines with - to make a list." className="mt-3">
+            <textarea rows={5} value={sec.text} onChange={(e) => edit(i, { text: e.target.value })} className="input resize-y" />
+          </F>
+          <div className="mt-3">
+            <span className="label">Images</span>
+            <ImageUploader images={sec.images || []} onChange={(v) => edit(i, { images: v })} max={12} wide onBusy={onBusy} />
+          </div>
+          <div className="mt-3">
+            <span className="label">YouTube videos</span>
+            <VideoEditor videos={sec.videos || []} onChange={(v) => edit(i, { videos: v })} />
+          </div>
+        </div>
+      ))}
+      {sections.length < 8 && (
+        <div className="flex flex-wrap gap-2">
+          {suggestions.slice(0, 3).map((t) => (
+            <button key={t} type="button" onClick={() => onChange([...sections, { title: t, text: "", images: [], videos: [] }])} className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-sm hover:border-ink/40">
+              <Plus className="h-3.5 w-3.5" /> {t}
+            </button>
+          ))}
+          <button type="button" onClick={() => onChange([...sections, { title: "", text: "", images: [], videos: [] }])} className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-3 py-1.5 text-sm font-semibold hover:border-ink/40">
+            <Plus className="h-3.5 w-3.5" /> New section
+          </button>
+        </div>
+      )}
+      {sections.some((x) => !x.title.trim()) && <p className="text-xs text-err">Give every section a title, or it will not be saved.</p>}
     </div>
   );
 }
