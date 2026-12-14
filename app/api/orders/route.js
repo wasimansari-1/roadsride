@@ -1,7 +1,9 @@
 import crypto from "crypto";
 import { getDb } from "@/lib/db";
-import { getSettings, computeTotals, findCoupon } from "@/lib/store";
+import { getSettings, computeTotals, findCoupon, paymentMethods } from "@/lib/store";
 import { couponProblem } from "@/lib/pricing";
+import { expireUnpaid } from "@/lib/orders";
+import { startPayment } from "@/lib/checkout-payment";
 import { str, num, isPhone, isPincode, isEmail, cleanPhone, readJson } from "@/lib/validate";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
 
@@ -55,7 +57,11 @@ export async function POST(req) {
   }
 
   const settings = await getSettings(db);
-  if (!settings.codEnabled) return bad("Orders are paused right now. Please contact us on WhatsApp.");
+  const methods = paymentMethods(settings);
+  if (!methods.length) return bad("Orders are paused right now. Please contact us on WhatsApp.");
+  const method = str(body.paymentMethod, 20) || methods[0];
+  if (!methods.includes(method)) return bad("This payment option is not available. Please choose another one.");
+  await expireUnpaid(db).catch((e) => console.error("expireUnpaid", e));
 
   const slugs = [...new Set(rawItems.map((i) => str(i.slug, 120)))];
   const products = await db.collection("products").find({ slug: { $in: slugs }, active: true }).toArray();
@@ -91,7 +97,7 @@ export async function POST(req) {
 
   const coupon = body.coupon ? await findCoupon(db, body.coupon) : null;
   if (body.coupon && !coupon) return bad("This coupon code is not valid");
-  const totals = computeTotals(lines, settings, coupon);
+  const totals = computeTotals(lines, settings, coupon, method);
   if (coupon && totals.discount === 0) return bad(couponProblem(lines, coupon) || "This coupon cannot be used on this order");
 
   // Reserve stock atomically; roll back if any line fails.
@@ -109,16 +115,20 @@ export async function POST(req) {
   }
 
   const now = new Date();
+  const online = totals.payNow > 0;
+  // Orders that need an online payment wait as "payment_pending" until PayU confirms.
+  const status = online ? "payment_pending" : "pending";
   const order = {
     items: lines,
     customer,
     note: str(body.note, 300),
-    paymentMethod: "COD",
+    paymentMethod: method,
     paymentStatus: "pending",
+    amountPaid: 0,
     coupon: coupon ? coupon.code : "",
     ...totals,
-    status: "pending",
-    history: [{ status: "pending", at: now, note: "Order placed" }],
+    status,
+    history: [{ status, at: now, note: online ? "Waiting for online payment" : "Order placed" }],
     courier: "",
     trackingNumber: "",
     createdAt: now,
@@ -130,7 +140,8 @@ export async function POST(req) {
     try {
       await db.collection("orders").insertOne(order);
       if (coupon) await db.collection("coupons").updateOne({ _id: coupon._id }, { $inc: { used: 1 } });
-      return Response.json({ ok: true, orderId: order.orderId, total: order.total });
+      const pay = online ? await startPayment(db, order, req) : null;
+      return Response.json({ ok: true, orderId: order.orderId, total: order.total, payNow: order.payNow, pay });
     } catch (e) {
       if (e.code !== 11000) {
         console.error(e);

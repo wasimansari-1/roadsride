@@ -1,10 +1,11 @@
 import { adminOnly } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { serialize } from "@/lib/store";
+import { expireUnpaid } from "@/lib/orders";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled", "returned"];
+const STATUSES = ["payment_pending", "pending", "confirmed", "shipped", "delivered", "cancelled", "returned"];
 
 export const GET = adminOnly(async (req) => {
   const url = new URL(req.url);
@@ -14,7 +15,9 @@ export const GET = adminOnly(async (req) => {
   const limit = 20;
 
   const filter = {};
+  // "All" hides online orders that are still waiting for payment; they have their own tab.
   if (STATUSES.includes(status)) filter.status = status;
+  else filter.status = { $ne: "payment_pending" };
   if (q) {
     const esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     filter.$or = [
@@ -26,6 +29,7 @@ export const GET = adminOnly(async (req) => {
   }
 
   const db = await getDb();
+  await expireUnpaid(db).catch((e) => console.error("expireUnpaid", e));
   const [orders, total, counts] = await Promise.all([
     db.collection("orders").find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
     db.collection("orders").countDocuments(filter),

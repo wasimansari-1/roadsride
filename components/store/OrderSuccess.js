@@ -1,20 +1,63 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CheckCircle2, Copy } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, Clock, Copy } from "lucide-react";
 import { useStore } from "./context";
-import { Img } from "./ui";
+import { Img, Spinner } from "./ui";
 import { inr } from "@/lib/format";
+import { goToPayU } from "@/lib/pay-redirect";
 
 export default function OrderSuccess({ orderId }) {
   const { settings, notify } = useStore();
   const [info, setInfo] = useState(null);
+  const [live, setLive] = useState(null); // current status from the server
+  const [busy, setBusy] = useState("");
 
   useEffect(() => {
     try {
       setInfo(JSON.parse(sessionStorage.getItem(`rr_order_${orderId}`) || "null"));
     } catch {}
   }, [orderId]);
+
+  const refresh = useCallback(async () => {
+    if (!info?.phone) return;
+    try {
+      const r = await fetch("/api/orders/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, phone: info.phone }) });
+      const d = await r.json();
+      if (r.ok) setLive(d.orders[0]);
+    } catch {}
+  }, [info?.phone, orderId]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // PayU's server confirmation can arrive a few seconds after the customer returns.
+  useEffect(() => {
+    if (live?.status !== "payment_pending" || live?.paymentStatus === "failed") return;
+    const t = setTimeout(refresh, 4000);
+    return () => clearTimeout(t);
+  }, [live, refresh]);
+
+  async function payAction(action) {
+    setBusy(action);
+    try {
+      const r = await fetch("/api/orders/pay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId, phone: info.phone, action }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      if (d.pay) return goToPayU(d.pay);
+      notify("Changed to Cash on Delivery");
+      await refresh();
+    } catch (e) {
+      notify(e.message || "Something went wrong", "err");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const waitingPay = live?.status === "payment_pending";
+  const expired = live?.status === "cancelled" && live?.paymentStatus === "failed";
+  const canSwitchCod = settings.codEnabled && !settings.codAdvanceEnabled && live?.paymentMethod === "ONLINE";
 
   const wa = settings.whatsapp
     ? `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Hi, I just placed order ${orderId}. Please confirm.`)}`
@@ -23,11 +66,47 @@ export default function OrderSuccess({ orderId }) {
   return (
     <div className="container-x max-w-2xl py-12 sm:py-16">
       <div className="card p-5 text-center sm:p-10">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
-          <CheckCircle2 className="h-9 w-9 text-ok" />
-        </div>
-        <h1 className="mt-5 text-2xl font-bold sm:text-3xl">Thank you{info?.name ? `, ${info.name.split(" ")[0]}` : ""}!</h1>
-        <p className="mt-2 text-muted">Your order is placed. We will call you to confirm it before dispatch.</p>
+        {waitingPay || expired ? (
+          <>
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-50">
+              {live.paymentStatus === "failed" || expired ? <AlertCircle className="h-9 w-9 text-warn" /> : <Clock className="h-9 w-9 text-warn" />}
+            </div>
+            <h1 className="mt-5 text-2xl font-bold sm:text-3xl">
+              {expired ? "Order expired" : live.paymentStatus === "failed" ? "Payment not completed" : "Checking your payment…"}
+            </h1>
+            <p className="mt-2 text-muted">
+              {expired
+                ? "The payment was not completed in time, so this order was cancelled. You can place it again from the shop."
+                : live.paymentStatus === "failed"
+                  ? "No money was taken for this order yet. You can try again, or choose another option."
+                  : "This takes a few seconds. If money was deducted, it will show here automatically."}
+            </p>
+            {waitingPay && (
+              <div className="mx-auto mt-5 flex max-w-sm flex-col gap-2">
+                <button type="button" className="btn-primary py-3" disabled={!!busy} onClick={() => payAction("retry")}>
+                  {busy === "retry" ? <Spinner /> : `Pay ${inr(live.payNow)} now`}
+                </button>
+                {canSwitchCod && (
+                  <button type="button" className="btn-outline py-3" disabled={!!busy} onClick={() => payAction("cod")}>
+                    {busy === "cod" ? <Spinner /> : "Pay on delivery instead"}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
+              <CheckCircle2 className="h-9 w-9 text-ok" />
+            </div>
+            <h1 className="mt-5 text-2xl font-bold sm:text-3xl">Thank you{info?.name ? `, ${info.name.split(" ")[0]}` : ""}!</h1>
+            <p className="mt-2 text-muted">
+              {live?.paymentStatus === "paid"
+                ? "Payment received and your order is placed. We will share tracking details once it ships."
+                : "Your order is placed. We will call you to confirm it before dispatch."}
+            </p>
+          </>
+        )}
 
         <div className="mx-auto mt-6 flex max-w-xs items-center justify-between gap-2 rounded-lg border border-dashed border-ink/30 bg-brand-50 px-4 py-3">
           <div className="min-w-0 text-left">
@@ -64,10 +143,22 @@ export default function OrderSuccess({ orderId }) {
             ))}
           </ul>
         )}
-        {info?.total !== undefined && (
+        {live && !waitingPay && !expired ? (
           <p className="mt-4 text-base">
-            Amount to pay on delivery: <strong>{inr(info.total)}</strong>
+            {live.paymentStatus === "paid" ? (
+              <>Paid online: <strong>{inr(live.amountPaid)}</strong></>
+            ) : live.paymentStatus === "advance_paid" ? (
+              <>Booking paid {inr(live.amountPaid)} · Pay on delivery: <strong>{inr(live.total - live.amountPaid)}</strong></>
+            ) : (
+              <>Amount to pay on delivery: <strong>{inr(live.total)}</strong></>
+            )}
           </p>
+        ) : (
+          !live && info?.total !== undefined && (
+            <p className="mt-4 text-base">
+              Order total: <strong>{inr(info.total)}</strong>
+            </p>
+          )
         )}
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

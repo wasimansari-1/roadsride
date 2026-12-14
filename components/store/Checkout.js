@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Banknote, Lock, Plus, Tag, X } from "lucide-react";
+import { Banknote, CreditCard, Lock, Plus, ShieldCheck, Tag, X } from "lucide-react";
+import { goToPayU } from "@/lib/pay-redirect";
 import { useStore } from "./context";
 import { Img, Spinner, PageHead } from "./ui";
 import { DeliveryTimeline } from "./Delivery";
@@ -27,6 +28,15 @@ export default function Checkout() {
   const [placing, setPlacing] = useState(false);
   const [serverError, setServerError] = useState("");
 
+  // Payment options decided by the admin's settings (online ones need the gateway keys on the server).
+  const methods = useMemo(() => {
+    const m = [];
+    if (settings.codEnabled) m.push(settings.codAdvanceEnabled ? "COD_ADVANCE" : "COD");
+    if (settings.onlinePaymentEnabled) m.push("ONLINE");
+    return m;
+  }, [settings.codEnabled, settings.codAdvanceEnabled, settings.onlinePaymentEnabled]);
+  const [method, setMethod] = useState(methods[0] || "COD");
+
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(ADDR_KEY) || "null");
@@ -34,7 +44,7 @@ export default function Checkout() {
     } catch {}
   }, []);
 
-  const t = useMemo(() => computeTotals(lines, settings, coupon), [lines, settings, coupon]);
+  const t = useMemo(() => computeTotals(lines, settings, coupon, method), [lines, settings, coupon, method]);
 
   // Drop the coupon if the cart changes so that it no longer applies.
   useEffect(() => {
@@ -134,6 +144,7 @@ export default function Checkout() {
           customer: form,
           note,
           coupon: coupon?.code || "",
+          paymentMethod: method,
           items: lines.map((l) => ({ slug: l.slug, variant: l.variant, qty: l.qty })),
         }),
       });
@@ -144,6 +155,10 @@ export default function Checkout() {
         JSON.stringify({ orderId: d.orderId, total: d.total, name: form.name, phone: form.phone, items: lines.map((l) => ({ name: l.name, qty: l.qty, image: l.image, variant: l.variant, gifts: l.gifts })) })
       );
       clearCart();
+      if (d.pay) {
+        goToPayU(d.pay); // the page leaves for PayU; PayU brings the customer back to the order page
+        return;
+      }
       go(`order/${d.orderId}`);
     } catch (err) {
       setServerError(err.message);
@@ -227,15 +242,48 @@ export default function Checkout() {
           <fieldset className="card p-4 sm:p-6">
             <legend className="sr-only">Payment</legend>
             <h2 className="mb-4 text-lg font-semibold">Payment</h2>
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-ink bg-brand-50 p-4">
-              <input type="radio" checked readOnly className="mt-1 accent-ink" />
-              <span className="min-w-0">
-                <span className="flex items-center gap-2 font-semibold">
-                  <Banknote className="h-4 w-4" /> Cash on Delivery
-                </span>
-                <span className="mt-0.5 block text-sm text-muted">Pay in cash or UPI when the order reaches you.</span>
-              </span>
-            </label>
+            <div className="space-y-3">
+              {methods.map((m) => {
+                const on = method === m;
+                const mt = computeTotals(lines, settings, coupon, m);
+                return (
+                  <label key={m} className={`block cursor-pointer rounded-lg border-2 p-4 transition-colors ${on ? "border-ink bg-brand-50" : "border-line bg-white hover:border-ink/30"}`}>
+                    <span className="flex items-start gap-3">
+                      <input type="radio" name="pay" checked={on} onChange={() => setMethod(m)} className="mt-1 accent-ink" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                          {m === "ONLINE" ? <CreditCard className="h-4 w-4" /> : <Banknote className="h-4 w-4" />}
+                          {m === "ONLINE" ? "Pay online" : "Cash on Delivery"}
+                          {m === "ONLINE" && mt.prepaidDiscount > 0 && (
+                            <span className="rounded bg-ok px-1.5 py-0.5 text-[11px] font-bold text-white">Extra {settings.prepaidDiscountPercent}% off</span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block text-sm text-muted">
+                          {m === "ONLINE"
+                            ? "UPI, cards, net banking or wallets – secured by PayU."
+                            : m === "COD_ADVANCE"
+                              ? "Pay a small booking amount now, the rest when the order arrives."
+                              : "Pay in cash or UPI when the order reaches you."}
+                        </span>
+                      </span>
+                    </span>
+                    {on && m === "COD_ADVANCE" && (
+                      <span className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                        <span className="rounded-lg border border-line bg-white px-3 py-2">
+                          <span className="block text-[11px] font-semibold tracking-wide text-muted uppercase">Pay online now</span>
+                          <b className="text-base">{inr(mt.payNow)}</b>
+                        </span>
+                        <span className="rounded-lg border border-line bg-white px-3 py-2">
+                          <span className="block text-[11px] font-semibold tracking-wide text-muted uppercase">Pay on delivery</span>
+                          <b className="text-base">{inr(mt.payLater)}</b>
+                        </span>
+                        <span className="col-span-2 text-xs text-muted">The booking amount is refunded if the order is cancelled.</span>
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
           </fieldset>
 
           {suggestions.length > 0 && (
@@ -343,11 +391,18 @@ export default function Checkout() {
             <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
               <Row label="Subtotal" value={inr(subtotal)} />
               {t.discount > 0 && <Row label="Discount" value={`− ${inr(t.discount)}`} className="text-ok" />}
+              {t.prepaidDiscount > 0 && <Row label="Online payment discount" value={`− ${inr(t.prepaidDiscount)}`} className="text-ok" />}
               <Row label="Delivery" value={t.shipping === 0 ? "Free" : inr(t.shipping)} />
               <div className="flex justify-between border-t border-line pt-3 text-base font-bold">
                 <dt>Total</dt>
                 <dd>{inr(t.total)}</dd>
               </div>
+              {method === "COD_ADVANCE" && (
+                <>
+                  <Row label="Pay now (booking)" value={inr(t.payNow)} />
+                  <Row label="Pay on delivery" value={inr(t.payLater)} />
+                </>
+              )}
             </dl>
 
             {serverError && <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2.5 text-sm text-err">{serverError}</p>}
@@ -355,14 +410,22 @@ export default function Checkout() {
             <button type="submit" disabled={placing} className="btn-primary mt-5 w-full py-4 text-base">
               {placing ? (
                 <>
-                  <Spinner /> Placing order...
+                  <Spinner /> {t.payNow > 0 ? "Opening payment..." : "Placing order..."}
                 </>
+              ) : method === "ONLINE" ? (
+                <>Pay {inr(t.payNow)} securely</>
+              ) : method === "COD_ADVANCE" ? (
+                <>Pay {inr(t.payNow)} & confirm COD</>
               ) : (
                 <>Place order · {inr(t.total)}</>
               )}
             </button>
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
-              <Lock className="h-3.5 w-3.5" /> Your details are only used to deliver this order
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
+              {t.payNow > 0 ? (
+                <><ShieldCheck className="h-3.5 w-3.5 shrink-0" /> You will be taken to PayU to pay securely</>
+              ) : (
+                <><Lock className="h-3.5 w-3.5 shrink-0" /> Your details are only used to deliver this order</>
+              )}
             </p>
           </div>
         </aside>

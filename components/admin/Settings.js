@@ -85,11 +85,46 @@ export default function Settings() {
           </div>
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>
-              <span className="font-medium">Accept orders (Cash on Delivery)</span>
-              <span className="block text-xs text-muted">Turn off to pause new orders</span>
+              <span className="font-medium">Cash on Delivery</span>
+              <span className="block text-xs text-muted">Turn off together with online payment to pause new orders</span>
             </span>
             <Toggle checked={s.codEnabled} onChange={(v) => setS((x) => ({ ...x, codEnabled: v }))} label="Accept orders" />
           </label>
+        </Card>
+
+        <Card title="Online payment (PayU)">
+          {!s.payuReady && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              PayU keys are not set on the server. Add PAYU_KEY and PAYU_SALT in Vercel → Settings → Environment Variables, then redeploy.
+            </p>
+          )}
+          {s.payuReady && (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+              PayU is connected ({s.payuMode === "test" ? "TEST mode" : "LIVE mode"}). Webhook URL for PayU Dashboard: <b className="break-all">{typeof window !== "undefined" ? window.location.origin : ""}/api/payu/webhook</b>
+            </p>
+          )}
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+            <span>
+              <span className="font-medium">Accept online payment</span>
+              <span className="block text-xs text-muted">UPI, cards, net banking and wallets through PayU</span>
+            </span>
+            <Toggle checked={!!s.onlinePaymentEnabled} onChange={(v) => setS((x) => ({ ...x, onlinePaymentEnabled: v }))} label="Accept online payment" />
+          </label>
+          <Field label="Extra discount for online payment (%)" hint="0 = no extra discount. Shown as “Extra X% off” at checkout.">
+            <input type="number" min={0} max={50} value={s.prepaidDiscountPercent} onChange={set("prepaidDiscountPercent")} className="input" />
+          </Field>
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+            <span>
+              <span className="font-medium">COD booking amount</span>
+              <span className="block text-xs text-muted">Cash on Delivery customers pay this amount online first; the rest is collected on delivery. Cuts fake COD orders.</span>
+            </span>
+            <Toggle checked={!!s.codAdvanceEnabled} onChange={(v) => setS((x) => ({ ...x, codAdvanceEnabled: v }))} label="COD booking amount" />
+          </label>
+          {s.codAdvanceEnabled && (
+            <Field label="Booking amount (₹)">
+              <input type="number" min={1} max={2000} value={s.codAdvanceAmount} onChange={set("codAdvanceAmount")} className="input" />
+            </Field>
+          )}
         </Card>
 
         <Card title="Delivery estimate">

@@ -5,8 +5,9 @@ import { readJson, oid, str } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled", "returned"];
+const STATUSES = ["payment_pending", "pending", "confirmed", "shipped", "delivered", "cancelled", "returned"];
 const RESTOCK = ["cancelled", "returned"];
+const PAY_STATUSES = ["pending", "paid", "advance_paid", "failed", "refunded"];
 
 export const PATCH = adminOnly(async (req, { params }) => {
   const { id } = await params;
@@ -21,12 +22,16 @@ export const PATCH = adminOnly(async (req, { params }) => {
   if (b.courier !== undefined) set.courier = str(b.courier, 60);
   if (b.trackingNumber !== undefined) set.trackingNumber = str(b.trackingNumber, 80);
   if (b.adminNote !== undefined) set.adminNote = str(b.adminNote, 500);
-  if (b.paymentStatus && ["pending", "paid", "refunded"].includes(b.paymentStatus)) set.paymentStatus = b.paymentStatus;
+  if (b.paymentStatus && PAY_STATUSES.includes(b.paymentStatus)) set.paymentStatus = b.paymentStatus;
 
   if (b.status && b.status !== order.status) {
     if (!STATUSES.includes(b.status)) return Response.json({ error: "Invalid status" }, { status: 400 });
     set.status = b.status;
-    if (b.status === "delivered" && order.paymentMethod === "COD") set.paymentStatus = "paid";
+    // Cash collected on delivery completes the payment for COD and COD + booking orders.
+    if (b.status === "delivered" && order.paymentMethod !== "ONLINE") {
+      set.paymentStatus = "paid";
+      set.amountPaid = order.total;
+    }
     push.history = { status: b.status, at: new Date(), note: str(b.note, 200) };
 
     // Put stock back when an order is cancelled/returned, take it again if re-opened.

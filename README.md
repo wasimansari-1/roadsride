@@ -38,6 +38,10 @@ On first run, the 5 RoadsRide products are added to the database automatically.
 | `ADMIN_USERNAME` | Admin login username |
 | `ADMIN_PASSWORD` | Admin login password (use a strong one) |
 | `AUTH_SECRET` | Long random string used to sign admin sessions |
+| `PAYU_KEY` | PayU merchant key (Dashboard → Developer → Key & Salt) |
+| `PAYU_SALT` | PayU salt v2. Secret: never commit it |
+| `PAYU_MODE` | `live` (default) or `test` |
+| `SITE_URL` | Optional, e.g. `https://roadsride.in`: the address PayU returns customers to |
 
 ## Deploy on Vercel
 
@@ -56,3 +60,12 @@ On first run, the 5 RoadsRide products are added to the database automatically.
 - Pages other than Home, and the whole admin panel, load only when opened.
 - Stock is reserved with atomic updates, so two people cannot buy the last piece at the same time.
 - Forms and login are rate-limited.
+
+## Online payment (PayU)
+
+1. Set `PAYU_KEY` and `PAYU_SALT` in Vercel → Settings → Environment Variables and redeploy.
+2. In PayU Dashboard → Webhooks, add `https://<your-domain>/api/payu/webhook` for successful and failed payments.
+3. Admin → Settings → Online payment: turn on online payment, an optional prepaid discount, and the optional COD booking amount.
+
+Every PayU response is checked with the SHA-512 reverse hash and the expected amount before an order is marked paid.
+Unpaid online orders wait as "Awaiting payment" for 30 minutes, then are cancelled and their stock is released.

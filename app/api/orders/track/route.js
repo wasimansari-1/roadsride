@@ -19,7 +19,7 @@ export async function POST(req) {
     const orders = await db
       .collection("orders")
       .find(query, {
-        projection: { _id: 0, orderId: 1, items: 1, total: 1, subtotal: 1, shipping: 1, discount: 1, status: 1, history: 1, createdAt: 1, courier: 1, trackingNumber: 1, paymentMethod: 1 },
+        projection: { _id: 0, orderId: 1, items: 1, total: 1, subtotal: 1, shipping: 1, discount: 1, status: 1, history: 1, createdAt: 1, courier: 1, trackingNumber: 1, paymentMethod: 1, paymentStatus: 1, payNow: 1, payLater: 1, amountPaid: 1, prepaidDiscount: 1, "payment.error": 1 },
       })
       .sort({ createdAt: -1 })
       .limit(10)

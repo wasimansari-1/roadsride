@@ -2,14 +2,21 @@ import { revalidatePath } from "next/cache";
 import { adminOnly } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getSettings } from "@/lib/store";
+import { payuConfig } from "@/lib/payu";
 import { DEFAULT_SETTINGS } from "@/lib/seed-data";
 import { readJson, str, num } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
+// Adds read-only gateway status for the Settings page (never the keys themselves).
+async function withPayu(db) {
+  const { ready, mode } = payuConfig();
+  return { ...(await getSettings(db)), payuReady: ready, payuMode: mode };
+}
+
 export const GET = adminOnly(async () => {
   const db = await getDb();
-  return Response.json({ settings: await getSettings(db) });
+  return Response.json({ settings: await withPayu(db) });
 });
 
 export const PUT = adminOnly(async (req) => {
@@ -28,11 +35,16 @@ export const PUT = adminOnly(async (req) => {
   if (s.deliveryMinDays !== undefined && s.deliveryMaxDays !== undefined && s.deliveryMaxDays < s.deliveryMinDays) {
     return Response.json({ error: "“Delivered by” days must be the same or more than “Delivered from”" }, { status: 400 });
   }
+  if (s.prepaidDiscountPercent !== undefined) s.prepaidDiscountPercent = Math.min(50, s.prepaidDiscountPercent);
+  if (s.codAdvanceAmount !== undefined) s.codAdvanceAmount = Math.max(1, Math.min(2000, Math.round(s.codAdvanceAmount)));
+  if ((s.onlinePaymentEnabled || s.codAdvanceEnabled) && !payuConfig().ready) {
+    return Response.json({ error: "PayU keys are not set on the server yet (PAYU_KEY, PAYU_SALT)" }, { status: 400 });
+  }
   const db = await getDb();
   if (s.offerPopupEnabled && !(await db.collection("coupons").findOne({ code: s.offerPopupCode || "-", active: true }))) {
     return Response.json({ error: "Offer pop-up: create an active coupon with this code first (Coupons → New coupon)" }, { status: 400 });
   }
   await db.collection("settings").updateOne({ _id: "store" }, { $set: s }, { upsert: true });
   revalidatePath("/");
-  return Response.json({ settings: await getSettings(db) });
+  return Response.json({ settings: await withPayu(db) });
 });

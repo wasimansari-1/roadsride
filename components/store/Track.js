@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Package, Truck, Home as HomeIcon, ClipboardCheck, XCircle } from "lucide-react";
 import { PageHead, Spinner, Img } from "./ui";
-import { inr, fmtDate, STATUS_LABEL, STATUS_STYLE } from "@/lib/format";
+import { inr, fmtDate, STATUS_LABEL, STATUS_STYLE, PAY_METHOD_LABEL } from "@/lib/format";
 
 const STEPS = [
   { key: "pending", label: "Placed", icon: ClipboardCheck },
@@ -139,9 +139,15 @@ function OrderCard({ order }) {
           ))}
         </ul>
         <div className="flex justify-between border-t border-line pt-3 text-sm font-semibold">
-          <span>Total ({order.paymentMethod})</span>
+          <span>Total ({PAY_METHOD_LABEL[order.paymentMethod] || order.paymentMethod})</span>
           <span>{inr(order.total)}</span>
         </div>
+        {order.amountPaid > 0 && (
+          <p className="mt-1 text-right text-xs text-muted">
+            Paid online {inr(order.amountPaid)}
+            {order.amountPaid < order.total && ` · Pay ${inr(order.total - order.amountPaid)} on delivery`}
+          </p>
+        )}
       </div>
     </article>
   );

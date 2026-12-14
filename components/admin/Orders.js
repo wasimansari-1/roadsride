@@ -6,9 +6,10 @@ import { useStore } from "../store/context";
 import { api, downloadCsv } from "./api";
 import { AdminHead, Loading, ErrorBox, StatusBadge, Empty, Modal } from "./shared";
 import { Img, Spinner } from "../store/ui";
-import { inr, fmtDate, STATUS_LABEL } from "@/lib/format";
+import { inr, fmtDate, STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL } from "@/lib/format";
 
-const TABS = ["", "pending", "confirmed", "shipped", "delivered", "cancelled", "returned"];
+const TABS = ["", "pending", "confirmed", "shipped", "delivered", "cancelled", "returned", "payment_pending"];
+const PAY_TONE = { paid: "text-ok", advance_paid: "text-sky-700", failed: "text-err", refunded: "text-muted", pending: "text-muted" };
 
 export default function Orders() {
   const { route, notify } = useStore();
@@ -150,7 +151,12 @@ export default function Orders() {
                     <td className="max-w-[260px] px-4 py-3">
                       <p className="truncate">{o.items.map((i) => `${i.name} ×${i.qty}`).join(", ")}</p>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{inr(o.total)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      <p className="font-semibold">{inr(o.total)}</p>
+                      <p className={`text-[11px] ${PAY_TONE[o.paymentStatus] || "text-muted"}`}>
+                        {o.paymentMethod === "ONLINE" ? "Online" : o.paymentMethod === "COD_ADVANCE" ? "COD + booking" : "COD"} · {PAY_STATUS_LABEL[o.paymentStatus] || o.paymentStatus}
+                      </p>
+                    </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={o.status} />
                     </td>
@@ -260,9 +266,22 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
         <StatusBadge status={order.status} />
         <span className="text-sm text-muted">{fmtDate(order.createdAt, true)}</span>
         <span className="text-sm text-muted">
-          · {order.paymentMethod} ({order.paymentStatus})
+          · {PAY_METHOD_LABEL[order.paymentMethod] || order.paymentMethod} ·{" "}
+          <b className={PAY_TONE[order.paymentStatus]}>{PAY_STATUS_LABEL[order.paymentStatus] || order.paymentStatus}</b>
         </span>
       </div>
+      {order.payment?.txnid && (
+        <div className="mt-3 rounded-lg border border-line bg-paper px-3 py-2 text-xs text-ink-2">
+          <p className="font-semibold text-ink">PayU payment</p>
+          <p className="mt-0.5 break-all">
+            Txn {order.payment.txnid}
+            {order.payment.mihpayid && ` · PayU ID ${order.payment.mihpayid}`}
+            {order.payment.mode && ` · ${order.payment.mode}`}
+            {order.payment.bankRef && ` · Bank ref ${order.payment.bankRef}`}
+          </p>
+          {order.payment.error && <p className="mt-0.5 text-err">{order.payment.error}</p>}
+        </div>
+      )}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className="min-w-0 rounded-xl border border-line p-4">
@@ -324,8 +343,13 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
         <li className="space-y-1 p-3 text-sm">
           <div className="flex justify-between"><span className="text-muted">Subtotal</span><span>{inr(order.subtotal)}</span></div>
           {order.discount > 0 && <div className="flex justify-between text-ok"><span>Discount ({order.coupon})</span><span>− {inr(order.discount)}</span></div>}
+          {order.prepaidDiscount > 0 && <div className="flex justify-between text-ok"><span>Online payment discount</span><span>− {inr(order.prepaidDiscount)}</span></div>}
           <div className="flex justify-between"><span className="text-muted">Delivery</span><span>{order.shipping ? inr(order.shipping) : "Free"}</span></div>
           <div className="flex justify-between pt-1 text-base font-bold"><span>Total</span><span>{inr(order.total)}</span></div>
+          {order.amountPaid > 0 && <div className="flex justify-between text-ok"><span>Paid online</span><span>{inr(order.amountPaid)}</span></div>}
+          {order.amountPaid > 0 && order.amountPaid < order.total && (
+            <div className="flex justify-between font-semibold"><span>Collect on delivery</span><span>{inr(order.total - order.amountPaid)}</span></div>
+          )}
         </li>
       </ul>
 
@@ -404,11 +428,12 @@ function printInvoice(o, s) {
   <div class="row"><div><h1>${esc(s.storeName || "RoadsRide")}</h1><div class="muted">${esc(s.address)}<br>${esc(s.phone)} · ${esc(s.email)}</div></div>
   <div style="text-align:right"><h1>INVOICE</h1><div>${esc(o.orderId)}</div><div class="muted">${fmtDate(o.createdAt)}</div></div></div>
   <div class="row"><div><strong>Bill / Ship to</strong><br>${esc(c.name)}<br>${esc(c.address)}${c.landmark ? ", " + esc(c.landmark) : ""}<br>${esc(c.city)}, ${esc(c.state)} - ${esc(c.pincode)}<br>+91 ${esc(c.phone)}</div>
-  <div style="text-align:right"><strong>Payment</strong><br>${esc(o.paymentMethod)}<br><span class="muted">${esc(o.paymentStatus)}</span></div></div>
+  <div style="text-align:right"><strong>Payment</strong><br>${esc(PAY_METHOD_LABEL[o.paymentMethod] || o.paymentMethod)}<br><span class="muted">${esc(PAY_STATUS_LABEL[o.paymentStatus] || o.paymentStatus)}${o.amountPaid > 0 && o.amountPaid < o.total ? ` · ${inr(o.amountPaid)} paid, ${inr(o.total - o.amountPaid)} due` : ""}</span></div></div>
   <table><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>
   <table class="tot" style="width:280px;margin-left:auto">
   <tr><td>Subtotal</td><td>${inr(o.subtotal)}</td></tr>
   ${o.discount ? `<tr><td>Discount</td><td>- ${inr(o.discount)}</td></tr>` : ""}
+  ${o.prepaidDiscount ? `<tr><td>Online payment discount</td><td>- ${inr(o.prepaidDiscount)}</td></tr>` : ""}
   <tr><td>Delivery</td><td>${o.shipping ? inr(o.shipping) : "Free"}</td></tr>
   <tr><td><strong>Total</strong></td><td><strong>${inr(o.total)}</strong></td></tr></table>
   <p class="muted" style="margin-top:40px">Thank you for shopping with RoadsRide. Drive smart. Stay safe.</p>
