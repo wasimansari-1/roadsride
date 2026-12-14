@@ -1,18 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Check, Truck, RotateCcw, Banknote, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, Truck, RotateCcw, Banknote, MessageCircle, ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
 import { useStore } from "./context";
 import ProductCard from "./ProductCard";
 import NotFound from "./NotFound";
-import { Img, Price, QtyStepper, SectionHead } from "./ui";
+import { PackSelector } from "./Packs";
+import { Img, Price, QtyStepper, SectionHead, Stars } from "./ui";
 import { inr } from "@/lib/format";
+import { defaultPackLabel, findPack } from "@/lib/packs";
+
+const Reviews = dynamic(() => import("./Reviews"), { ssr: false });
 
 export default function ProductDetail({ slug }) {
   const { bySlug, products, addToCart, go, settings } = useStore();
   const product = bySlug.get(slug);
   const [img, setImg] = useState(0);
-  const [variant, setVariant] = useState(product?.variants?.[0]?.label || "");
+  const [variant, setVariant] = useState(() => defaultPackLabel(product));
   const [qty, setQty] = useState(1);
   const scroller = useRef(null);
 
@@ -25,7 +30,7 @@ export default function ProductDetail({ slug }) {
 
   if (!product) return <NotFound />;
 
-  const v = variant ? product.variants.find((x) => x.label === variant) : null;
+  const v = findPack(product, variant);
   const price = v ? v.price : product.price;
   const mrp = v ? v.mrp : product.mrp;
   const soldOut = product.stock <= 0;
@@ -48,6 +53,11 @@ export default function ProductDetail({ slug }) {
   }
 
   const waText = encodeURIComponent(`Hi, I want to know more about: ${product.name}`);
+  const rating = product.rating;
+  function buyNow() {
+    addToCart(product, { variant, qty, open: false });
+    go("checkout");
+  }
 
   return (
     <>
@@ -115,31 +125,22 @@ export default function ProductDetail({ slug }) {
             {product.category}
             {product.sku && <> · SKU {product.sku}</>}
           </p>
+          {rating?.count > 0 && (
+            <a href="#reviews" onClick={(e) => { e.preventDefault(); document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth" }); }} className="mt-2 inline-flex items-center gap-1.5 text-sm hover:underline">
+              <Stars value={rating.avg} />
+              <span className="font-semibold">{rating.avg.toFixed(1)}</span>
+              <span className="text-muted">({rating.count} {rating.count === 1 ? "review" : "reviews"})</span>
+            </a>
+          )}
 
           <div className="mt-5">
             <Price price={price} mrp={mrp} size="lg" />
             <p className="mt-1 text-xs text-muted">Inclusive of all taxes</p>
           </div>
 
-          {product.variants?.length > 0 && (
+          {v && (
             <div className="mt-6">
-              <p className="mb-2 text-sm font-semibold">Choose pack</p>
-              <div className="grid grid-cols-2 gap-2 xs:grid-cols-3">
-                {product.variants.map((x) => (
-                  <button
-                    key={x.label}
-                    type="button"
-                    onClick={() => setVariant(x.label)}
-                    className={`min-w-0 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
-                      variant === x.label ? "border-ink bg-brand-50" : "border-line bg-white hover:border-ink/30"
-                    }`}
-                  >
-                    <span className="block truncate text-sm font-medium">{x.label}</span>
-                    <span className="block text-sm font-bold">{inr(x.price)}</span>
-                    {x.mrp > x.price && <span className="block text-xs text-muted line-through">{inr(x.mrp)}</span>}
-                  </button>
-                ))}
-              </div>
+              <PackSelector product={product} value={variant} onChange={setVariant} />
             </div>
           )}
 
@@ -160,18 +161,15 @@ export default function ProductDetail({ slug }) {
             <button type="button" disabled={soldOut} className="btn-outline py-3.5 text-base" onClick={() => addToCart(product, { variant, qty })}>
               Add to cart
             </button>
-            <button
-              type="button"
-              disabled={soldOut}
-              className="btn-primary py-3.5 text-base"
-              onClick={() => {
-                addToCart(product, { variant, qty, open: false });
-                go("checkout");
-              }}
-            >
-              Buy now
+            <button type="button" disabled={soldOut} className="btn-primary py-3.5 text-base" onClick={buyNow}>
+              Buy now · {inr(price * qty)}
             </button>
           </div>
+          {settings.codEnabled !== false && !soldOut && (
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-2">
+              <Banknote className="h-4 w-4 text-ok" /> Cash on Delivery available – pay when it arrives
+            </p>
+          )}
 
           {settings.whatsapp && (
             <a href={`https://wa.me/${settings.whatsapp}?text=${waText}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink hover:underline">
@@ -210,6 +208,16 @@ export default function ProductDetail({ slug }) {
             </div>
           )}
 
+          {product.descImages?.length > 0 && (
+            <div className="mt-6 space-y-3">
+              {product.descImages.map((src, i) => (
+                // Banners keep their own shape, so a plain lazy <img> is used instead of a fixed-ratio box.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={src + i} src={src} alt={`${product.name} – details ${i + 1}`} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border border-line bg-white" />
+              ))}
+            </div>
+          )}
+
           {product.specs?.length > 0 && (
             <div className="mt-8">
               <h2 className="mb-3 text-lg font-semibold">Specifications</h2>
@@ -225,6 +233,8 @@ export default function ProductDetail({ slug }) {
           )}
         </div>
       </section>
+
+      <Reviews product={product} />
 
       {related.length > 0 && (
         <section className="container-x pt-16 sm:pt-20">
@@ -245,8 +255,11 @@ export default function ProductDetail({ slug }) {
               <p className="text-lg leading-none font-bold">{inr(price * qty)}</p>
               {qty > 1 && <p className="mt-1 text-xs text-muted">{qty} × {inr(price)}</p>}
             </div>
-            <button type="button" className="btn-primary ml-auto flex-1 py-3" onClick={() => addToCart(product, { variant, qty })}>
-              Add to cart
+            <button type="button" className="btn-outline px-3 py-3" onClick={() => addToCart(product, { variant, qty })} aria-label="Add to cart">
+              <ShoppingBag className="h-5 w-5" />
+            </button>
+            <button type="button" className="btn-primary flex-1 py-3" onClick={buyNow}>
+              Buy now
             </button>
           </div>
         </div>

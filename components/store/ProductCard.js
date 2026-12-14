@@ -2,11 +2,11 @@
 
 import { Plus } from "lucide-react";
 import { useStore } from "./context";
-import { Img, Price } from "./ui";
+import { Img, Price, Stars } from "./ui";
 import { off } from "@/lib/format";
 
 export default function ProductCard({ product, priority = false }) {
-  const { addToCart } = useStore();
+  const { addToCart, choosePack } = useStore();
   const pct = off(product.price, product.mrp);
   const soldOut = product.stock <= 0;
   const hasVariants = product.variants?.length > 0;
@@ -38,12 +38,19 @@ export default function ProductCard({ product, priority = false }) {
             {product.name}
           </a>
         </h3>
+        {product.rating?.count > 0 && (
+          <p className="-mt-1 mb-2 flex items-center gap-1 text-xs text-muted" aria-label={`Rated ${product.rating.avg} out of 5 from ${product.rating.count} reviews`}>
+            <Stars value={product.rating.avg} className="h-3.5 w-3.5" />
+            <span className="font-semibold text-ink">{product.rating.avg.toFixed(1)}</span>
+            <span>({product.rating.count})</span>
+          </p>
+        )}
         <div className="mt-auto flex items-end justify-between gap-2">
           <Price price={product.price} mrp={product.mrp} />
           <button
             type="button"
             disabled={soldOut}
-            onClick={() => (hasVariants ? (window.location.hash = `#/product/${product.slug}`) : addToCart(product, { open: false }))}
+            onClick={() => (hasVariants ? choosePack(product) : addToCart(product, { open: false }))}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-ink transition-colors hover:bg-brand-600 disabled:bg-line disabled:text-muted sm:h-10 sm:w-10"
             aria-label={hasVariants ? `Choose options for ${product.name}` : `Add ${product.name} to cart`}
           >

@@ -19,6 +19,7 @@ const About = dynamic(() => import("./About"));
 const Contact = dynamic(() => import("./Contact"));
 const Policy = dynamic(() => import("./Policy"));
 const NotFound = dynamic(() => import("./NotFound"));
+const PackPicker = dynamic(() => import("./Packs"));
 
 const CART_KEY = "rr_cart_v1";
 
@@ -103,6 +104,7 @@ export default function StoreApp({ initialProducts, settings }) {
           name: p.name,
           image: p.images?.[0],
           variant: i.variant,
+          gifts: v?.gifts || [],
           price: v ? v.price : p.price,
           mrp: v ? v.mrp : p.mrp,
           qty: Math.min(i.qty, Math.max(p.stock, 0) || i.qty),
@@ -111,6 +113,9 @@ export default function StoreApp({ initialProducts, settings }) {
       })
       .filter(Boolean);
   }, [cart, bySlug]);
+
+  // Product whose pack picker pop-up is open (opened from a product card).
+  const [picking, setPicking] = useState(null);
 
   const notify = useCallback((message, kind = "ok") => {
     setToast({ message, kind, id: Date.now() });
@@ -147,6 +152,7 @@ export default function StoreApp({ initialProducts, settings }) {
       cartOpen,
       setCartOpen,
       notify,
+      choosePack: setPicking,
     }),
     [products, bySlug, settings, route, cart, lines, addToCart, cartOpen, notify]
   );
@@ -195,6 +201,7 @@ export default function StoreApp({ initialProducts, settings }) {
         <Footer />
       </div>
       <CartDrawer />
+      {picking && <PackPicker product={picking} onClose={() => setPicking(null)} />}
       <WhatsAppButton number={settings.whatsapp} hideOnPhone={route.name === "product" || route.name === "checkout"} />
       <Toast toast={toast} onDone={() => setToast(null)} />
     </StoreContext.Provider>

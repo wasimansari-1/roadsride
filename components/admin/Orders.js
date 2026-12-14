@@ -308,6 +308,12 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
                 {it.variant && `${it.variant} · `}
                 {it.sku}
               </p>
+              {(it.includes?.length > 0 || it.gifts?.length > 0) && (
+                <ul className="mt-1 space-y-0.5 text-xs">
+                  {it.includes?.map((t) => <li key={t} className="text-ink-2">• {t}</li>)}
+                  {it.gifts?.map((t) => <li key={t} className="font-medium text-rose-700">🎁 Free: {t}</li>)}
+                </ul>
+              )}
             </div>
             <p className="shrink-0 text-right text-sm">
               {it.qty} × {inr(it.price)}
@@ -381,7 +387,11 @@ function printInvoice(o, s) {
   const c = o.customer || {};
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
   const rows = o.items
-    .map((i) => `<tr><td>${esc(i.name)}${i.variant ? ` <small>(${esc(i.variant)})</small>` : ""}</td><td>${i.qty}</td><td>${inr(i.price)}</td><td>${inr(i.price * i.qty)}</td></tr>`)
+    .map((i) => {
+      const pack = [...(i.includes || []), ...(i.gifts || []).map((g) => `Free gift: ${g}`)];
+      const list = pack.length ? `<div class="muted" style="font-size:11px;margin-top:3px">${pack.map(esc).join("<br>")}</div>` : "";
+      return `<tr><td>${esc(i.name)}${i.variant ? ` <small>(${esc(i.variant)})</small>` : ""}${list}</td><td>${i.qty}</td><td>${inr(i.price)}</td><td>${inr(i.price * i.qty)}</td></tr>`;
+    })
     .join("");
   const html = `<!doctype html><html><head><title>Invoice ${esc(o.orderId)}</title><style>
     body{font-family:Arial,sans-serif;color:#15171b;margin:32px;font-size:13px}

@@ -80,6 +80,9 @@ export async function POST(req) {
       variant,
       price: v ? v.price : p.price,
       mrp: v ? v.mrp : p.mrp,
+      // What goes in the box, saved with the order for packing and the invoice.
+      includes: v?.items || [],
+      gifts: v?.gifts || [],
       qty: Math.min(20, (prev?.qty || 0) + qty),
     });
   }

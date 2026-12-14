@@ -118,3 +118,24 @@ export function PageHead({ title, subtitle, crumbs }) {
     </div>
   );
 }
+
+// Read-only star row. `value` may be fractional (4.6 fills 4 stars and 60% of the fifth).
+export function Stars({ value = 0, className = "h-4 w-4" }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => {
+        const fill = Math.max(0, Math.min(1, value - (n - 1)));
+        return (
+          <span key={n} className={`relative inline-block ${className}`}>
+            <svg viewBox="0 0 20 20" className="absolute inset-0 h-full w-full text-line" fill="currentColor"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.8z" /></svg>
+            {fill > 0 && (
+              <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
+                <svg viewBox="0 0 20 20" className={`h-full text-amber-500 ${className}`} fill="currentColor"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.8z" /></svg>
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}

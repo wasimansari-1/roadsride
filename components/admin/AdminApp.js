@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   LayoutDashboard, ShoppingCart, Package, Users, TicketPercent, Mail, Settings as SettingsIcon,
-  LogOut, Menu, X, ExternalLink, Newspaper,
+  LogOut, Menu, X, ExternalLink, Newspaper, Star,
 } from "lucide-react";
 import { useStore } from "../store/context";
 import { Logo, Spinner } from "../store/ui";
@@ -19,11 +19,13 @@ const Coupons = dynamic(() => import("./Coupons"));
 const Messages = dynamic(() => import("./Messages"));
 const Subscribers = dynamic(() => import("./Subscribers"));
 const Settings = dynamic(() => import("./Settings"));
+const Reviews = dynamic(() => import("./Reviews"));
 
 const NAV = [
   { key: "", label: "Dashboard", icon: LayoutDashboard },
   { key: "orders", label: "Orders", icon: ShoppingCart },
   { key: "products", label: "Products", icon: Package },
+  { key: "reviews", label: "Reviews", icon: Star },
   { key: "customers", label: "Customers", icon: Users },
   { key: "coupons", label: "Coupons", icon: TicketPercent },
   { key: "messages", label: "Messages", icon: Mail },
@@ -122,6 +124,21 @@ function Shell({ admin, onLogout }) {
 
   useEffect(() => setMenu(false), [route]);
 
+  // Badges on the menu: new orders, reviews waiting for approval, unread messages.
+  const [counts, setCounts] = useState({});
+  useEffect(() => {
+    let live = true;
+    const load = () => api("counts").then((d) => live && setCounts(d)).catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    window.addEventListener("rr-admin-counts", load);
+    return () => {
+      live = false;
+      clearInterval(t);
+      window.removeEventListener("rr-admin-counts", load);
+    };
+  }, [section]);
+
   const logout = useCallback(async () => {
     await api("logout", { method: "POST" }).catch(() => {});
     onLogout();
@@ -153,6 +170,9 @@ function Shell({ admin, onLogout }) {
     case "settings":
       view = <Settings />;
       break;
+    case "reviews":
+      view = <Reviews />;
+      break;
     default:
       view = <p className="text-muted">Page not found.</p>;
   }
@@ -171,6 +191,11 @@ function Shell({ admin, onLogout }) {
           >
             <Icon className="h-[18px] w-[18px]" />
             {label}
+            {counts[key] > 0 && (
+              <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-bold ${active ? "bg-ink text-white" : "bg-brand text-ink"}`} aria-label={`${counts[key]} need attention`}>
+                {counts[key] > 99 ? "99+" : counts[key]}
+              </span>
+            )}
           </a>
         );
       })}

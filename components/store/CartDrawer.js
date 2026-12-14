@@ -86,6 +86,7 @@ export default function CartDrawer() {
                       </button>
                     </div>
                     {l.variant && <p className="mt-0.5 text-xs text-muted">{l.variant}</p>}
+                    {l.gifts?.length > 0 && <p className="mt-0.5 text-xs font-medium text-rose-700">+ {l.gifts.length} free {l.gifts.length === 1 ? "gift" : "gifts"}</p>}
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
                       <QtyStepper small value={l.qty} max={Math.min(20, l.stock || 20)} onChange={(q) => setQty(l.key, q)} />
                       <span className="text-sm font-semibold">{inr(l.price * l.qty)}</span>

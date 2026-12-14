@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Upload, X, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowLeft, Upload, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Gift, Check } from "lucide-react";
 import { useStore } from "../store/context";
 import { api, compressImage } from "./api";
 import { AdminHead, Loading, ErrorBox, Toggle } from "./shared";
 import { Img, Spinner } from "../store/ui";
-import { off } from "@/lib/format";
+import { inr, off } from "@/lib/format";
+import { BADGE_TONES } from "@/lib/packs";
 
 const BLANK = {
   name: "", slug: "", category: "", sku: "", price: "", mrp: "", stock: 50, sort: 10, badge: "",
   featured: false, active: true, images: [], variants: [], highlights: [], description: "", specs: [],
+  descImages: [], offerHeading: "", defaultPack: "",
 };
+
+const BLANK_PACK = { label: "", price: "", mrp: "", badge: "", badgeTone: "yellow", items: [], gifts: [] };
 
 function slugify(s) {
   return String(s).toLowerCase().replace(/°/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
@@ -24,7 +28,6 @@ export default function ProductForm({ id }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [slugTouched, setSlugTouched] = useState(!!id);
-  const fileRef = useRef(null);
   const [cats, setCats] = useState(settings.categories);
 
   useEffect(() => {
@@ -44,38 +47,23 @@ export default function ProductForm({ id }) {
 
   const set = (k, v) => setP((x) => ({ ...x, [k]: v }));
 
-  async function onFiles(files) {
-    const list = [...files].slice(0, 10 - p.images.length);
-    if (!list.length) return;
-    setUploading(list.length);
-    for (const f of list) {
-      try {
-        const data = await compressImage(f);
-        const d = await api("upload", { method: "POST", body: { data } });
-        setP((x) => ({ ...x, images: [...x.images, d.url] }));
-      } catch (e) {
-        notify(`${f.name}: ${e.message}`, "err");
-      } finally {
-        setUploading((n) => n - 1);
-      }
-    }
-    if (fileRef.current) fileRef.current.value = "";
-  }
-
-  function moveImage(i, dir) {
-    const j = i + dir;
-    if (j < 0 || j >= p.images.length) return;
-    const arr = [...p.images];
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-    set("images", arr);
-  }
+  const packs = p.variants || [];
+  const setPacks = (v) => set("variants", v);
+  const named = packs.map((x) => x.label.trim()).filter(Boolean);
 
   async function save(e) {
     e.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const body = { ...p, price: Number(p.price), mrp: Number(p.mrp || p.price), stock: Number(p.stock), sort: Number(p.sort) };
+      const body = {
+        ...p,
+        price: Number(p.price),
+        mrp: Number(p.mrp || p.price),
+        stock: Number(p.stock),
+        sort: Number(p.sort),
+        variants: packs.map((x) => ({ ...x, label: x.label.trim(), price: Number(x.price), mrp: Number(x.mrp || x.price) })),
+      };
       if (id) await api(`products/${id}`, { method: "PUT", body });
       else await api("products", { method: "POST", body });
       notify(id ? "Product saved" : "Product added");
@@ -145,41 +133,56 @@ export default function ProductForm({ id }) {
           </Section>
 
           <Section title="Images" subtitle="First image is the main photo. Square images (1:1) look best. Max 10.">
-            <div className="grid grid-cols-3 gap-3 xs:grid-cols-4 sm:grid-cols-5">
-              {p.images.map((src, i) => (
-                <div key={src + i} className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-paper">
-                  <Img src={src} alt="" sizes="120px" />
-                  {i === 0 && <span className="absolute top-1 left-1 rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-white">Main</span>}
-                  <div className="absolute inset-x-0 bottom-0 flex justify-between bg-white/90 p-0.5">
-                    <button type="button" onClick={() => moveImage(i, -1)} disabled={i === 0} className="flex h-6 w-6 items-center justify-center rounded hover:bg-ink/10 disabled:opacity-30" aria-label="Move left">
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button type="button" onClick={() => set("images", p.images.filter((_, j) => j !== i))} className="flex h-6 w-6 items-center justify-center rounded text-err hover:bg-rose-100" aria-label="Remove image">
-                      <X className="h-4 w-4" />
-                    </button>
-                    <button type="button" onClick={() => moveImage(i, 1)} disabled={i === p.images.length - 1} className="flex h-6 w-6 items-center justify-center rounded hover:bg-ink/10 disabled:opacity-30" aria-label="Move right">
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
+            <ImageUploader images={p.images} onChange={(v) => set("images", v)} max={10} mainBadge onBusy={setUploading} />
+          </Section>
+
+          <Section
+            title="Offer builder – packs"
+            subtitle="Optional. Each pack has its own price, what is inside, free gifts and a badge. Customers pick one on the product page and in the quick-buy pop-up."
+          >
+            <F label="Heading above the packs" hint='For example "Choose your pack & save more"'>
+              <input value={p.offerHeading} maxLength={80} placeholder="Choose your pack" onChange={(e) => set("offerHeading", e.target.value)} className="input" />
+            </F>
+
+            <div className="mt-4 space-y-3">
+              {packs.map((pk, i) => (
+                <PackEditor
+                  key={i}
+                  index={i}
+                  pack={pk}
+                  total={packs.length}
+                  onChange={(v) => setPacks(packs.map((x, j) => (j === i ? v : x)))}
+                  onRemove={() => setPacks(packs.filter((_, j) => j !== i))}
+                  onMove={(dir) => {
+                    const j = i + dir;
+                    if (j < 0 || j >= packs.length) return;
+                    const arr = [...packs];
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                    setPacks(arr);
+                  }}
+                />
               ))}
-              {Array.from({ length: uploading }).map((_, i) => (
-                <div key={`u${i}`} className="flex aspect-square items-center justify-center rounded-lg border border-line bg-paper">
-                  <Spinner className="h-5 w-5" />
-                </div>
-              ))}
-              {p.images.length + uploading < 10 && (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-line text-muted hover:border-ink/40 hover:text-ink"
-                >
-                  <Upload className="h-5 w-5" />
-                  <span className="text-xs font-medium">Upload</span>
-                </button>
-              )}
             </div>
-            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+            {packs.length < 8 && (
+              <button type="button" onClick={() => setPacks([...packs, { ...BLANK_PACK }])} className="btn-outline mt-3 w-full border-dashed py-2.5 text-sm">
+                <Plus className="h-4 w-4" /> Add offer / pack
+              </button>
+            )}
+
+            {named.length > 0 && (
+              <F label="Pre-selected pack" hint="Selected automatically when a customer opens the product or the quick-buy pop-up." className="mt-4">
+                <select value={named.includes(p.defaultPack) ? p.defaultPack : named[0]} onChange={(e) => set("defaultPack", e.target.value)} className="input">
+                  {named.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+              </F>
+            )}
+            {packs.length > 0 && (
+              <p className="mt-3 rounded-lg bg-paper px-3 py-2 text-xs text-muted">
+                When packs are added, their prices are used at checkout. Keep the selling price above equal to the cheapest pack – it is shown on product cards as “from” price.
+              </p>
+            )}
           </Section>
 
           <Section title="Description">
@@ -194,6 +197,11 @@ export default function ProductForm({ id }) {
             <F label="Full description" hint="Leave an empty line between paragraphs." className="mt-4">
               <textarea rows={7} value={p.description} onChange={(e) => set("description", e.target.value)} className="input resize-y" />
             </F>
+            <div className="mt-4">
+              <span className="label">Description banners</span>
+              <p className="mb-2 text-xs text-muted">Long images (A+ style) shown full-width under the description. Any shape, max 12.</p>
+              <ImageUploader images={p.descImages || []} onChange={(v) => set("descImages", v)} max={12} wide onBusy={setUploading} />
+            </div>
           </Section>
 
           <Section title="Specifications" subtitle="For example Material, Size, Weight, In the box.">
@@ -251,20 +259,7 @@ export default function ProductForm({ id }) {
             </F>
           </Section>
 
-          <Section title="Pack options" subtitle="Optional. For example Pack of 1 / 2 / 3 with their own prices.">
-            <Rows
-              rows={p.variants}
-              onChange={(v) => set("variants", v)}
-              blank={{ label: "", price: "", mrp: "" }}
-              cols={[
-                { k: "label", ph: "Pack of 2", cls: "w-full" },
-                { k: "price", ph: "Price", type: "number", cls: "w-full sm:w-24" },
-                { k: "mrp", ph: "MRP", type: "number", cls: "w-full sm:w-24" },
-              ]}
-              stack
-              addLabel="Add pack option"
-            />
-          </Section>
+
         </div>
       </div>
 
@@ -323,5 +318,154 @@ function Rows({ rows, onChange, blank, cols, addLabel, stack = false }) {
         <Plus className="h-4 w-4" /> {addLabel}
       </button>
     </div>
+  );
+}
+
+const TONE_NAMES = { yellow: "Yellow", red: "Red", pink: "Pink", blue: "Blue", green: "Green", black: "Black" };
+
+function PackEditor({ index, pack, total, onChange, onRemove, onMove }) {
+  const set = (k, v) => onChange({ ...pack, [k]: v });
+  const listText = (v) => (Array.isArray(v) ? v.join("\n") : v || "");
+  const pct = off(Number(pack.price), Number(pack.mrp));
+  const countLines = (v) => listText(v).split("\n").filter((x) => x.trim()).length;
+  const itemCount = countLines(pack.items);
+  const giftCount = countLines(pack.gifts);
+  return (
+    <div className="rounded-xl border border-line bg-paper/60 p-3 sm:p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="shrink-0 rounded bg-ink px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white">Pack {index + 1}</span>
+        {pack.badge && <span className={`min-w-0 truncate rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${BADGE_TONES[pack.badgeTone] || BADGE_TONES.yellow}`}>{pack.badge}</span>}
+        <span className="ml-auto flex shrink-0 gap-1">
+          <button type="button" onClick={() => onMove(-1)} disabled={index === 0} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-ink/10 disabled:opacity-30" aria-label="Move pack up">
+            <ChevronUp className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={() => onMove(1)} disabled={index === total - 1} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-ink/10 disabled:opacity-30" aria-label="Move pack down">
+            <ChevronDown className="h-4 w-4" />
+          </button>
+          <button type="button" onClick={onRemove} className="flex h-8 w-8 items-center justify-center rounded-lg text-err hover:bg-rose-100" aria-label="Remove pack">
+            <X className="h-4 w-4" />
+          </button>
+        </span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <F label="Pack title" className="sm:col-span-2">
+          <input value={pack.label} maxLength={60} placeholder="Pack of 2 (Value Bundle)" onChange={(e) => set("label", e.target.value)} className="input" />
+        </F>
+        <F label="Bundle price (₹)">
+          <input type="number" min={1} value={pack.price} onChange={(e) => set("price", e.target.value)} className="input" />
+        </F>
+        <F label="MRP (₹)">
+          <input type="number" min={0} value={pack.mrp} onChange={(e) => set("mrp", e.target.value)} className="input" />
+        </F>
+        <F label="Badge (optional)" className="sm:col-span-2">
+          <input value={pack.badge} maxLength={24} placeholder="Best Seller" onChange={(e) => set("badge", e.target.value)} className="input" />
+        </F>
+        <F label="Badge colour" className="sm:col-span-2">
+          <select value={pack.badgeTone || "yellow"} onChange={(e) => set("badgeTone", e.target.value)} className="input">
+            {Object.keys(BADGE_TONES).map((t) => (
+              <option key={t} value={t}>{TONE_NAMES[t] || t}</option>
+            ))}
+          </select>
+        </F>
+        <F label="Included items" hint="One per line, e.g. 2 Piece Microfiber (1200 GSM)" className="sm:col-span-2">
+          <textarea rows={3} value={listText(pack.items)} onChange={(e) => set("items", e.target.value.split("\n"))} className="input resize-y" />
+        </F>
+        <F label="Free gifts" hint="One per line, e.g. 1 Car Wash Mitt" className="sm:col-span-2">
+          <textarea rows={3} value={listText(pack.gifts)} onChange={(e) => set("gifts", e.target.value.split("\n"))} className="input resize-y" />
+        </F>
+      </div>
+      {Number(pack.price) > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          <span>Customer pays <b className="text-ink">{inr(pack.price)}</b></span>
+          {pct > 0 && <span className="font-medium text-ok">saves {inr(pack.mrp - pack.price)} ({pct}% off)</span>}
+          {itemCount > 0 && <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" /> {itemCount} {itemCount === 1 ? "item" : "items"}</span>}
+          {giftCount > 0 && <span className="inline-flex items-center gap-1 text-rose-700"><Gift className="h-3 w-3" /> {giftCount} free {giftCount === 1 ? "gift" : "gifts"}</span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Upload, reorder and remove images. `wide` shows banners in their own shape instead of squares.
+function ImageUploader({ images, onChange, max, mainBadge = false, wide = false, onBusy }) {
+  const { notify } = useStore();
+  const [busy, setBusy] = useState(0);
+  const fileRef = useRef(null);
+  const latest = useRef(images);
+  latest.current = images;
+
+  async function onFiles(files) {
+    const list = [...files].slice(0, max - images.length);
+    if (!list.length) return;
+    setBusy(list.length);
+    onBusy?.((n) => n + list.length);
+    for (const f of list) {
+      try {
+        const data = await compressImage(f, wide ? 1600 : 1200);
+        const d = await api("upload", { method: "POST", body: { data } });
+        latest.current = [...latest.current, d.url];
+        onChange(latest.current);
+      } catch (e) {
+        notify(`${f.name}: ${e.message}`, "err");
+      } finally {
+        setBusy((n) => n - 1);
+        onBusy?.((n) => n - 1);
+      }
+    }
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function move(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= images.length) return;
+    const arr = [...images];
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    onChange(arr);
+  }
+
+  const tile = wide ? "relative overflow-hidden rounded-lg border border-line bg-paper" : "group relative aspect-square overflow-hidden rounded-lg border border-line bg-paper";
+  return (
+    <>
+      <div className={wide ? "grid gap-3 sm:grid-cols-2" : "grid grid-cols-3 gap-3 xs:grid-cols-4 sm:grid-cols-5"}>
+        {images.map((src, i) => (
+          <div key={src + i} className={tile}>
+            {wide ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={src} alt="" className="block h-auto max-h-56 w-full object-contain" />
+            ) : (
+              <Img src={src} alt="" sizes="120px" />
+            )}
+            {mainBadge && i === 0 && <span className="absolute top-1 left-1 rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-white">Main</span>}
+            <div className="absolute inset-x-0 bottom-0 flex justify-between bg-white/90 p-0.5">
+              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="flex h-6 w-6 items-center justify-center rounded hover:bg-ink/10 disabled:opacity-30" aria-label="Move earlier">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => onChange(images.filter((_, j) => j !== i))} className="flex h-6 w-6 items-center justify-center rounded text-err hover:bg-rose-100" aria-label="Remove image">
+                <X className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => move(i, 1)} disabled={i === images.length - 1} className="flex h-6 w-6 items-center justify-center rounded hover:bg-ink/10 disabled:opacity-30" aria-label="Move later">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+        {Array.from({ length: busy }).map((_, i) => (
+          <div key={`u${i}`} className={`flex items-center justify-center rounded-lg border border-line bg-paper ${wide ? "h-28" : "aspect-square"}`}>
+            <Spinner className="h-5 w-5" />
+          </div>
+        ))}
+        {images.length + busy < max && (
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className={`flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-line text-muted hover:border-ink/40 hover:text-ink ${wide ? "h-28" : "aspect-square"}`}
+          >
+            <Upload className="h-5 w-5" />
+            <span className="text-xs font-medium">Upload</span>
+          </button>
+        )}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+    </>
   );
 }

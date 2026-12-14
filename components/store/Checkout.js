@@ -115,7 +115,7 @@ export default function Checkout() {
       if (!r.ok) throw new Error(d.error || "Could not place the order");
       sessionStorage.setItem(
         `rr_order_${d.orderId}`,
-        JSON.stringify({ orderId: d.orderId, total: d.total, name: form.name, phone: form.phone, items: lines.map((l) => ({ name: l.name, qty: l.qty, image: l.image, variant: l.variant })) })
+        JSON.stringify({ orderId: d.orderId, total: d.total, name: form.name, phone: form.phone, items: lines.map((l) => ({ name: l.name, qty: l.qty, image: l.image, variant: l.variant, gifts: l.gifts })) })
       );
       clearCart();
       go(`order/${d.orderId}`);
@@ -225,6 +225,9 @@ export default function Checkout() {
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-medium">{l.name}</p>
                     {l.variant && <p className="text-xs text-muted">{l.variant}</p>}
+                    {l.gifts?.map((g) => (
+                      <p key={g} className="text-xs text-rose-700">Free: {g}</p>
+                    ))}
                   </div>
                   <p className="shrink-0 text-sm font-semibold">{inr(l.price * l.qty)}</p>
                 </li>

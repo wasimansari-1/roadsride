@@ -56,7 +56,8 @@ export default function OrderSuccess({ orderId }) {
                 </div>
                 <p className="min-w-0 flex-1 text-sm">
                   <span className="line-clamp-2 font-medium">{it.name}</span>
-                  {it.variant && <span className="text-xs text-muted">{it.variant}</span>}
+                  {it.variant && <span className="block text-xs text-muted">{it.variant}</span>}
+                  {it.gifts?.length > 0 && <span className="block text-xs text-rose-700">+ Free: {it.gifts.join(", ")}</span>}
                 </p>
                 <span className="text-sm text-muted">× {it.qty}</span>
               </li>

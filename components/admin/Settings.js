@@ -92,6 +92,16 @@ export default function Settings() {
           </label>
         </Card>
 
+        <Card title="Reviews">
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+            <span>
+              <span className="font-medium">Publish new reviews automatically</span>
+              <span className="block text-xs text-muted">Off (recommended): new customer reviews wait in Admin → Reviews until you approve them</span>
+            </span>
+            <Toggle checked={!!s.reviewsAutoApprove} onChange={(v) => setS((x) => ({ ...x, reviewsAutoApprove: v }))} label="Publish reviews automatically" />
+          </label>
+        </Card>
+
         <Card title="Social links">
           <Field label="Instagram URL"><input value={s.instagram} onChange={set("instagram")} className="input" placeholder="https://instagram.com/..." /></Field>
           <Field label="Facebook URL"><input value={s.facebook} onChange={set("facebook")} className="input" placeholder="https://facebook.com/..." /></Field>
