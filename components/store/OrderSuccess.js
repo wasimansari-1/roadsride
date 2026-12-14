@@ -6,6 +6,7 @@ import { useStore } from "./context";
 import { Img, Spinner } from "./ui";
 import { inr } from "@/lib/format";
 import { goToPayU } from "@/lib/pay-redirect";
+import { needsBooking } from "@/lib/pricing";
 
 export default function OrderSuccess({ orderId }) {
   const { settings, notify } = useStore();
@@ -57,7 +58,7 @@ export default function OrderSuccess({ orderId }) {
 
   const waitingPay = live?.status === "payment_pending";
   const expired = live?.status === "cancelled" && live?.paymentStatus === "failed";
-  const canSwitchCod = settings.codEnabled && !settings.codAdvanceEnabled && live?.paymentMethod === "ONLINE";
+  const canSwitchCod = settings.codEnabled && live?.paymentMethod === "ONLINE" && !needsBooking(live?.items || [], settings);
 
   const wa = settings.whatsapp
     ? `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(`Hi, I just placed order ${orderId}. Please confirm.`)}`

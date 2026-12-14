@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Banknote, CreditCard, Lock, Plus, ShieldCheck, Tag, X } from "lucide-react";
+import { Banknote, CircleCheck, CreditCard, Lock, Plus, ShieldCheck, Tag, X } from "lucide-react";
 import { goToPayU } from "@/lib/pay-redirect";
 import { useStore } from "./context";
 import { Img, Spinner, PageHead } from "./ui";
 import { DeliveryTimeline } from "./Delivery";
 import { COUPON_KEY, offersFor } from "./Offers";
 import { inr, INDIAN_STATES } from "@/lib/format";
-import { computeTotals, couponProblem, couponText } from "@/lib/pricing";
+import { computeTotals, couponProblem, couponText, codMethod } from "@/lib/pricing";
 
 const OfferPopup = dynamic(() => import("./OfferPopup"), { ssr: false });
 
@@ -29,13 +29,18 @@ export default function Checkout() {
   const [serverError, setServerError] = useState("");
 
   // Payment options decided by the admin's settings (online ones need the gateway keys on the server).
+  // Cash on Delivery needs a booking amount when the cart has a product marked for it.
   const methods = useMemo(() => {
     const m = [];
-    if (settings.codEnabled) m.push(settings.codAdvanceEnabled ? "COD_ADVANCE" : "COD");
+    if (settings.codEnabled) m.push(codMethod(lines, settings));
     if (settings.onlinePaymentEnabled) m.push("ONLINE");
     return m;
-  }, [settings.codEnabled, settings.codAdvanceEnabled, settings.onlinePaymentEnabled]);
+  }, [lines, settings]);
   const [method, setMethod] = useState(methods[0] || "COD");
+  // Adding or removing an item can switch COD to "COD + booking" and back.
+  useEffect(() => {
+    if (methods.length && !methods.includes(method)) setMethod(methods[0]);
+  }, [methods, method]);
 
   useEffect(() => {
     try {
@@ -252,8 +257,14 @@ export default function Checkout() {
                       <input type="radio" name="pay" checked={on} onChange={() => setMethod(m)} className="mt-1 accent-ink" />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-                          {m === "ONLINE" ? <CreditCard className="h-4 w-4" /> : <Banknote className="h-4 w-4" />}
-                          {m === "ONLINE" ? "Pay online" : "Cash on Delivery"}
+                          {m === "ONLINE" ? (
+                            <CreditCard className="h-4 w-4" />
+                          ) : m === "COD_ADVANCE" ? (
+                            <CircleCheck className="h-4 w-4 text-ok" />
+                          ) : (
+                            <Banknote className="h-4 w-4" />
+                          )}
+                          {m === "ONLINE" ? "Pay online" : m === "COD_ADVANCE" ? "COD Booking Amount" : "Cash on Delivery"}
                           {m === "ONLINE" && mt.prepaidDiscount > 0 && (
                             <span className="rounded bg-ok px-1.5 py-0.5 text-[11px] font-bold text-white">Extra {settings.prepaidDiscountPercent}% off</span>
                           )}
@@ -262,7 +273,7 @@ export default function Checkout() {
                           {m === "ONLINE"
                             ? "UPI, cards, net banking or wallets – secured by PayU."
                             : m === "COD_ADVANCE"
-                              ? "Pay a small booking amount now, the rest when the order arrives."
+                              ? `Cash on Delivery – pay ${inr(mt.payNow)} booking amount online now, the rest when the order arrives.`
                               : "Pay in cash or UPI when the order reaches you."}
                         </span>
                       </span>

@@ -154,7 +154,7 @@ export default function Orders() {
                     <td className="px-4 py-3 text-right tabular-nums">
                       <p className="font-semibold">{inr(o.total)}</p>
                       <p className={`text-[11px] ${PAY_TONE[o.paymentStatus] || "text-muted"}`}>
-                        {o.paymentMethod === "ONLINE" ? "Online" : o.paymentMethod === "COD_ADVANCE" ? "COD + booking" : "COD"} · {PAY_STATUS_LABEL[o.paymentStatus] || o.paymentStatus}
+                        {o.paymentMethod === "ONLINE" ? "Online" : o.paymentMethod === "COD_ADVANCE" ? "COD Booking" : "COD"} · {PAY_STATUS_LABEL[o.paymentStatus] || o.paymentStatus}
                       </p>
                     </td>
                     <td className="px-4 py-3">

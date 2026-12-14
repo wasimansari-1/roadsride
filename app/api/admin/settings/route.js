@@ -25,7 +25,7 @@ export const PUT = adminOnly(async (req) => {
   const b = await readJson(req, 20_000);
   const s = {};
   for (const [k, def] of Object.entries(DEFAULT_SETTINGS)) {
-    if (b[k] === undefined) continue;
+    if (b[k] === undefined || k === "codAdvanceSlabs") continue;
     if (typeof def === "number") s[k] = num(b[k]);
     else if (typeof def === "boolean") s[k] = !!b[k];
     else if (Array.isArray(def)) s[k] = (Array.isArray(b[k]) ? b[k] : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 30);
@@ -38,7 +38,16 @@ export const PUT = adminOnly(async (req) => {
     return Response.json({ error: "“Delivered by” days must be the same or more than “Delivered from”" }, { status: 400 });
   }
   if (s.prepaidDiscountPercent !== undefined) s.prepaidDiscountPercent = Math.min(50, s.prepaidDiscountPercent);
-  if (s.codAdvanceAmount !== undefined) s.codAdvanceAmount = Math.max(1, Math.min(2000, Math.round(s.codAdvanceAmount)));
+  if (s.codAdvanceAmount !== undefined) s.codAdvanceAmount = Math.max(1, Math.min(5000, Math.round(s.codAdvanceAmount)));
+  if (b.codAdvanceSlabs !== undefined) {
+    // Booking amount by order total: up to 10 slabs, one per "up to" value, smallest first.
+    const seen = new Set();
+    s.codAdvanceSlabs = (Array.isArray(b.codAdvanceSlabs) ? b.codAdvanceSlabs : [])
+      .map((x) => ({ upTo: Math.round(num(x?.upTo)), amount: Math.round(num(x?.amount)) }))
+      .filter((x) => x.upTo > 0 && x.upTo <= 1_000_000 && x.amount > 0 && x.amount <= 5000 && !seen.has(x.upTo) && seen.add(x.upTo))
+      .sort((a, c) => a.upTo - c.upTo)
+      .slice(0, 10);
+  }
   if ((s.onlinePaymentEnabled || s.codAdvanceEnabled) && !payuConfig().ready) {
     return Response.json({ error: "PayU keys are not set on the server yet (PAYU_KEY, PAYU_SALT)" }, { status: 400 });
   }

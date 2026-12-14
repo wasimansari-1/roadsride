@@ -17,6 +17,7 @@ export const PUT = adminOnly(async (req, { params }) => {
     const set = {};
     if (typeof body.active === "boolean") set.active = body.active;
     if (typeof body.featured === "boolean") set.featured = body.featured;
+    if (typeof body.codAdvance === "boolean") set.codAdvance = body.codAdvance;
     if (body.stock !== undefined) set.stock = Math.max(0, Math.round(Number(body.stock) || 0));
     set.updatedAt = new Date();
     const r = await db.collection("products").findOneAndUpdate({ _id: oid(id) }, { $set: set }, { returnDocument: "after" });

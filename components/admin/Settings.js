@@ -115,16 +115,12 @@ export default function Settings() {
           </Field>
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>
-              <span className="font-medium">COD booking amount</span>
-              <span className="block text-xs text-muted">Cash on Delivery customers pay this amount online first; the rest is collected on delivery. Cuts fake COD orders.</span>
+              <span className="font-medium">COD Booking Amount</span>
+              <span className="block text-xs text-muted">Cash on Delivery customers pay a booking amount online first; the rest is collected on delivery. Cuts fake COD orders.</span>
             </span>
-            <Toggle checked={!!s.codAdvanceEnabled} onChange={(v) => setS((x) => ({ ...x, codAdvanceEnabled: v }))} label="COD booking amount" />
+            <Toggle checked={!!s.codAdvanceEnabled} onChange={(v) => setS((x) => ({ ...x, codAdvanceEnabled: v }))} label="COD Booking Amount" />
           </label>
-          {s.codAdvanceEnabled && (
-            <Field label="Booking amount (₹)">
-              <input type="number" min={1} max={2000} value={s.codAdvanceAmount} onChange={set("codAdvanceAmount")} className="input" />
-            </Field>
-          )}
+          {s.codAdvanceEnabled && <BookingSettings s={s} setS={setS} />}
         </Card>
 
         <Card title="Delivery estimate">
@@ -242,5 +238,69 @@ function Field({ label, hint, className = "", children }) {
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
+  );
+}
+
+// Which products need the COD booking amount, and how much it is for each order size.
+function BookingSettings({ s, setS }) {
+  const slabs = Array.isArray(s.codAdvanceSlabs) ? s.codAdvanceSlabs : [];
+  const setSlabs = (next) => setS((x) => ({ ...x, codAdvanceSlabs: next }));
+  const edit = (i, k, v) => setSlabs(slabs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const last = slabs.reduce((m, r) => Math.max(m, Number(r.upTo) || 0), 0);
+  const addSlab = () => setSlabs([...slabs, { upTo: last ? last + 1000 : 999, amount: "" }]);
+
+  return (
+    <div className="space-y-4 rounded-lg border border-line bg-paper/60 p-3">
+      <fieldset>
+        <legend className="label">Apply to</legend>
+        <div className="grid gap-2 xs:grid-cols-2">
+          {[
+            [false, "Only chosen products", "Turn on “COD Booking Amount” in Products"],
+            [true, "All products", "Every Cash on Delivery order"],
+          ].map(([v, title, hint]) => (
+            <label key={title} className={`flex cursor-pointer gap-2 rounded-lg border-2 bg-white p-2.5 text-sm ${!!s.codAdvanceAllProducts === v ? "border-ink" : "border-line"}`}>
+              <input type="radio" name="cod-scope" checked={!!s.codAdvanceAllProducts === v} onChange={() => setS((x) => ({ ...x, codAdvanceAllProducts: v }))} className="mt-0.5 accent-ink" />
+              <span className="min-w-0">
+                <span className="block font-medium">{title}</span>
+                <span className="block text-xs text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div>
+        <p className="label">Booking amount by order total</p>
+        {slabs.length > 0 && (
+          <ul className="mb-2 space-y-2">
+            {slabs.map((r, i) => (
+              <li key={i} className="flex items-end gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs text-muted">Order up to (₹)</span>
+                  <input type="number" min={1} value={r.upTo} onChange={(e) => edit(i, "upTo", e.target.value)} className="input" />
+                </label>
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs text-muted">Booking (₹)</span>
+                  <input type="number" min={1} max={5000} value={r.amount} onChange={(e) => edit(i, "amount", e.target.value)} className="input" />
+                </label>
+                <button type="button" onClick={() => setSlabs(slabs.filter((_, j) => j !== i))} className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-rose-50 hover:text-err" aria-label="Remove this amount">
+                  <X className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label className="block">
+          <span className="mb-1 block text-xs text-muted">{last ? `Orders above ₹${last} (₹)` : "Booking amount for every order (₹)"}</span>
+          <input type="number" min={1} max={5000} value={s.codAdvanceAmount} onChange={(e) => setS((x) => ({ ...x, codAdvanceAmount: e.target.value }))} className="input" />
+        </label>
+        {slabs.length < 10 && (
+          <button type="button" onClick={addSlab} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold hover:underline">
+            <Plus className="h-4 w-4" /> Add amount for an order range
+          </button>
+        )}
+        <p className="mt-1 text-xs text-muted">Example: up to ₹999 → ₹99, up to ₹1999 → ₹149, above ₹1999 → ₹199.</p>
+      </div>
+    </div>
   );
 }

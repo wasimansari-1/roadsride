@@ -127,6 +127,7 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
           image: p.images?.[0],
           variant: i.variant,
           gifts: v?.gifts || [],
+          codAdvance: !!p.codAdvance,
           price: v ? v.price : p.price,
           mrp: v ? v.mrp : p.mrp,
           qty: Math.min(i.qty, Math.max(p.stock, 0) || i.qty),

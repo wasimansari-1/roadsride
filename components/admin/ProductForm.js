@@ -11,7 +11,7 @@ import { BADGE_TONES } from "@/lib/packs";
 
 const BLANK = {
   name: "", slug: "", category: "", sku: "", price: "", mrp: "", stock: 50, sort: 10, badge: "",
-  featured: false, active: true, images: [], variants: [], highlights: [], description: "", specs: [],
+  featured: false, codAdvance: false, active: true, images: [], variants: [], highlights: [], description: "", specs: [],
   descImages: [], offerHeading: "", defaultPack: "",
 };
 
@@ -235,6 +235,13 @@ export default function ProductForm({ id }) {
                   <span className="block text-xs text-muted">Shown on the home page</span>
                 </span>
                 <Toggle checked={p.featured} onChange={(v) => set("featured", v)} label="Featured" />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                <span>
+                  <span className="font-medium">COD Booking Amount</span>
+                  <span className="block text-xs text-muted">Cash on Delivery needs a booking amount paid online first. Amounts are set in Settings.</span>
+                </span>
+                <Toggle checked={!!p.codAdvance} onChange={(v) => set("codAdvance", v)} label="COD Booking Amount" />
               </label>
               <F label="Badge" hint='Short tag like "New" or "Bestseller"'>
                 <input value={p.badge} maxLength={20} onChange={(e) => set("badge", e.target.value)} className="input" />

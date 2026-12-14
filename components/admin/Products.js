@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, Star } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Star, Check } from "lucide-react";
 import { useStore } from "../store/context";
 import { api } from "./api";
 import { AdminHead, Loading, ErrorBox, Empty, Toggle } from "./shared";
@@ -91,6 +91,17 @@ export default function Products() {
                   {p.mrp > p.price && <span className="ml-1.5 text-xs text-muted line-through">{inr(p.mrp)}</span>}
                   {p.variants?.length > 0 && <span className="ml-1.5 text-xs text-muted">+{p.variants.length} packs</span>}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => quick(p, { codAdvance: !p.codAdvance })}
+                  aria-pressed={!!p.codAdvance}
+                  title="Cash on Delivery for this product needs a booking amount paid online first"
+                  className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                    p.codAdvance ? "border-ok bg-emerald-50 text-emerald-800" : "border-dashed border-line text-muted hover:border-ink/30 hover:text-ink"
+                  }`}
+                >
+                  {p.codAdvance ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />} COD Booking Amount
+                </button>
               </div>
               <div className="flex w-full items-center gap-3 border-t border-line pt-3 sm:w-auto sm:border-0 sm:pt-0">
                 <label className="flex items-center gap-1.5 text-xs text-muted">

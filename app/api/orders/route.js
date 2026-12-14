@@ -57,10 +57,7 @@ export async function POST(req) {
   }
 
   const settings = await getSettings(db);
-  const methods = paymentMethods(settings);
-  if (!methods.length) return bad("Orders are paused right now. Please contact us on WhatsApp.");
-  const method = str(body.paymentMethod, 20) || methods[0];
-  if (!methods.includes(method)) return bad("This payment option is not available. Please choose another one.");
+  if (!paymentMethods(settings).length) return bad("Orders are paused right now. Please contact us on WhatsApp.");
   await expireUnpaid(db).catch((e) => console.error("expireUnpaid", e));
 
   const slugs = [...new Set(rawItems.map((i) => str(i.slug, 120)))];
@@ -90,10 +87,14 @@ export async function POST(req) {
       // What goes in the box, saved with the order for packing and the invoice.
       includes: v?.items || [],
       gifts: v?.gifts || [],
+      codAdvance: !!p.codAdvance,
       qty: Math.min(20, (prev?.qty || 0) + qty),
     });
   }
   const lines = [...merged.values()];
+  const methods = paymentMethods(settings, lines);
+  const method = str(body.paymentMethod, 20) || methods[0];
+  if (!methods.includes(method)) return bad("This payment option is not available. Please choose another one.");
 
   const coupon = body.coupon ? await findCoupon(db, body.coupon) : null;
   if (body.coupon && !coupon) return bad("This coupon code is not valid");

@@ -25,7 +25,7 @@ export async function POST(req) {
 
     if (b.action === "cod") {
       const settings = await getSettings(db);
-      if (!paymentMethods(settings).includes("COD")) return Response.json({ error: "Cash on Delivery is not available" }, { status: 400 });
+      if (!paymentMethods(settings, order.items || []).includes("COD")) return Response.json({ error: "Cash on Delivery is not available" }, { status: 400 });
       const total = order.total + (order.prepaidDiscount || 0);
       const now = new Date();
       await db.collection("orders").updateOne(
