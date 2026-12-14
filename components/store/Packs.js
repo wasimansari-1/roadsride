@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Gift, X } from "lucide-react";
 import { useStore } from "./context";
 import { Img } from "./ui";
@@ -11,17 +11,24 @@ import { BADGE_TONES, packsOf, defaultPackLabel, findPack } from "@/lib/packs";
 // show everything inside it, so the whole list stays short on every screen size.
 export function PackSelector({ product, value, onChange }) {
   const packs = packsOf(product);
+  const box = useAttention(packs.length > 0);
   if (!packs.length) return null;
   const best = Math.max(...packs.map((p) => off(p.price, p.mrp)));
   return (
-    <fieldset className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_10px_30px_-12px_rgba(21,23,27,0.28)]">
+    <fieldset
+      ref={box.ref}
+      className={`min-w-0 overflow-hidden rounded-2xl border-2 border-brand bg-white shadow-[0_14px_36px_-14px_rgba(179,138,0,0.55)] ${box.on ? "rr-attn" : ""}`}
+    >
       <legend className="sr-only">{product.offerHeading || "Choose your pack"}</legend>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-brand-50 px-3.5 py-2.5 sm:px-4" aria-hidden="true">
-        <p className="flex items-center gap-2 text-sm font-bold sm:text-base">
-          <Gift className="h-4 w-4 shrink-0 text-brand-700" />
-          {product.offerHeading || "Choose your pack"}
-        </p>
-        {best > 0 && <span className="text-xs font-semibold text-ok">Save up to {best}%</span>}
+      <div className="flex items-start justify-between gap-3 bg-brand px-3.5 py-2.5 text-ink sm:px-4" aria-hidden="true">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[15px] leading-snug font-bold sm:text-base">
+            <Gift className="h-4 w-4 shrink-0" />
+            {product.offerHeading || "Choose your pack"}
+          </p>
+          <p className="mt-0.5 text-xs leading-snug text-ink/75">Pick the pack that fits your budget – bigger packs save more</p>
+        </div>
+        {best > 0 && <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 text-[11px] leading-5 font-bold whitespace-nowrap text-brand">Save up to {best}%</span>}
       </div>
       <div role="radiogroup" className="divide-y divide-line">
         {packs.map((p) => {
@@ -223,4 +230,26 @@ export default function PackPicker({ product, onClose }) {
         </div>
     </Sheet>
   );
+}
+
+// True once the element is mostly on screen for the first time (drives the one-off glow).
+function useAttention(active) {
+  const ref = useRef(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!active || !el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setOn(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.4 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [active]);
+  return { ref, on };
 }

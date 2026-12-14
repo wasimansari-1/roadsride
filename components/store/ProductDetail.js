@@ -231,7 +231,7 @@ export default function ProductDetail({ slug }) {
             <button
               type="button"
               onClick={() => setSheet(true)}
-              className="mb-2 flex w-full items-center gap-2.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-left"
+              className="mb-2 flex w-full items-center gap-2.5 rounded-lg border-2 border-brand bg-brand-50 px-2.5 py-1.5 text-left"
               aria-haspopup="dialog"
               aria-label={`Selected pack: ${v.label}. Change pack`}
             >
@@ -239,11 +239,11 @@ export default function ProductDetail({ slug }) {
                 <Img src={v.image || product.images?.[0]} alt="" sizes="36px" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[11px] leading-tight text-muted">Selected pack</span>
+                <span className="block text-[11px] leading-tight font-semibold text-brand-700">Your pack · tap to change</span>
                 <span className="block truncate text-sm leading-tight font-semibold">{v.label}</span>
               </span>
               <span className="shrink-0 text-sm font-bold">{inr(v.price)}</span>
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
+              <ChevronDown className="h-4 w-4 shrink-0 text-ink" />
             </button>
           )}
           <div className="flex items-center gap-2.5">

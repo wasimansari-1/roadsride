@@ -99,6 +99,17 @@
   from { transform: translateX(-100%); }
   to { transform: none; }
 }
+/* Pack chooser: a soft yellow glow when it first scrolls into view. */
+@keyframes rr-attn {
+  0% { box-shadow: 0 0 0 0 rgba(245, 197, 24, 0.75), 0 14px 36px -14px rgba(179, 138, 0, 0.55); }
+  70% { box-shadow: 0 0 0 12px rgba(245, 197, 24, 0), 0 14px 36px -14px rgba(179, 138, 0, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 197, 24, 0), 0 14px 36px -14px rgba(179, 138, 0, 0.55); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rr-attn {
+    animation: rr-attn 1.4s ease-out 3;
+  }
+}
 @keyframes rr-marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
