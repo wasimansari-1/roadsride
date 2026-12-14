@@ -6,6 +6,6 @@ import { getStoreData } from "@/lib/store";
 export const revalidate = 600;
 
 export default async function Page() {
-  const { products, settings } = await getStoreData();
-  return <StoreApp initialProducts={products} settings={settings} />;
+  const { products, settings, offers } = await getStoreData();
+  return <StoreApp initialProducts={products} settings={settings} offers={offers} />;
 }

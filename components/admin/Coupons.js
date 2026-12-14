@@ -8,13 +8,21 @@ import { AdminHead, Loading, ErrorBox, Empty, Modal, Toggle } from "./shared";
 import { Spinner } from "../store/ui";
 import { inr, fmtDate } from "@/lib/format";
 
-const BLANK = { code: "", type: "percent", value: 10, minOrder: 0, maxDiscount: 0, usageLimit: 0, expiresAt: "", active: true };
+const BLANK = {
+  code: "", type: "percent", value: 10, minOrder: 0, maxDiscount: 0, usageLimit: 0, expiresAt: "", active: true,
+  products: [], showOnProduct: false, description: "",
+};
 
 export default function Coupons() {
   const { notify } = useStore();
   const [list, setList] = useState(null);
   const [error, setError] = useState("");
   const [edit, setEdit] = useState(null);
+  const [products, setProducts] = useState([]);
+  useEffect(() => {
+    api("products").then((d) => setProducts(d.products)).catch(() => {});
+  }, []);
+  const nameOf = (slug) => products.find((p) => p.slug === slug)?.name || slug;
 
   const load = useCallback(() => {
     setError("");
@@ -47,7 +55,7 @@ export default function Coupons() {
     <>
       <AdminHead
         title="Coupons"
-        subtitle="Discount codes customers can enter at checkout"
+        subtitle="Discount codes for the whole store or for chosen products. Turn on “Show on product page” to advertise a code."
         actions={
           <button type="button" className="btn-primary py-2" onClick={() => setEdit(BLANK)}>
             <Plus className="h-4 w-4" /> New coupon
@@ -59,7 +67,7 @@ export default function Coupons() {
       ) : !list ? (
         <Loading />
       ) : list.length === 0 ? (
-        <Empty>No coupons yet. Create one like WELCOME10 for 10% off.</Empty>
+        <Empty>No coupons yet. Create one like WELCOME10 for 10% off, or ROADSRIDE80 for ₹80 off one product.</Empty>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {list.map((c) => {
@@ -76,13 +84,20 @@ export default function Coupons() {
                   </div>
                   <Toggle checked={c.active} onChange={(v) => toggle(c, v)} label="Active" />
                 </div>
+                {c.description && <p className="mt-1 text-sm text-ink-2">{c.description}</p>}
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <span className="rounded bg-paper px-1.5 py-0.5 text-ink-2">
+                    {c.products?.length ? `Only: ${c.products.map(nameOf).join(", ")}`.slice(0, 90) : "All products"}
+                  </span>
+                  {c.showOnProduct && <span className="rounded bg-brand-100 px-1.5 py-0.5">Shown on product page</span>}
+                </div>
                 <p className="mt-2 text-xs text-muted">
                   {c.minOrder > 0 ? `Min. order ${inr(c.minOrder)}` : "No minimum"} · Used {c.used || 0}
                   {c.usageLimit > 0 && ` / ${c.usageLimit}`} times
                   {c.expiresAt && ` · ${expired ? "Expired" : "Expires"} ${fmtDate(c.expiresAt)}`}
                 </p>
                 <div className="mt-3 flex gap-1 border-t border-line pt-2">
-                  <button type="button" className="btn-ghost px-2 py-1.5 text-xs" onClick={() => setEdit({ ...c, expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : "" })}>
+                  <button type="button" className="btn-ghost px-2 py-1.5 text-xs" onClick={() => setEdit({ ...BLANK, ...c, expiresAt: c.expiresAt ? c.expiresAt.slice(0, 10) : "" })}>
                     <Pencil className="h-3.5 w-3.5" /> Edit
                   </button>
                   <button type="button" className="btn-ghost px-2 py-1.5 text-xs text-err hover:bg-rose-50" onClick={() => remove(c)}>
@@ -97,6 +112,7 @@ export default function Coupons() {
       {edit && (
         <CouponForm
           initial={edit}
+          products={products}
           onClose={() => setEdit(null)}
           onSaved={(c) => {
             setList((l) => (edit._id ? l.map((x) => (x._id === c._id ? c : x)) : [c, ...l]));
@@ -109,7 +125,7 @@ export default function Coupons() {
   );
 }
 
-function CouponForm({ initial, onClose, onSaved }) {
+function CouponForm({ initial, products, onClose, onSaved }) {
   const [c, setC] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -165,6 +181,50 @@ function CouponForm({ initial, onClose, onSaved }) {
           <span className="label">Expires on (optional)</span>
           <input type="date" value={c.expiresAt || ""} onChange={set("expiresAt")} className="input" />
         </label>
+
+        <fieldset className="sm:col-span-2">
+          <legend className="label">Works on</legend>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setC((x) => ({ ...x, products: [] }))} className={`rounded-lg border px-3 py-1.5 text-sm ${!c.products.length ? "border-ink bg-ink text-white" : "border-line bg-white"}`}>
+              All products
+            </button>
+            <button type="button" onClick={() => setC((x) => ({ ...x, products: x.products.length ? x.products : products.slice(0, 1).map((p) => p.slug) }))} className={`rounded-lg border px-3 py-1.5 text-sm ${c.products.length ? "border-ink bg-ink text-white" : "border-line bg-white"}`}>
+              Chosen products only
+            </button>
+          </div>
+          {c.products.length > 0 && (
+            <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-lg border border-line p-2">
+              {products.map((p) => (
+                <label key={p._id} className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-paper">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
+                    checked={c.products.includes(p.slug)}
+                    onChange={(e) =>
+                      setC((x) => ({ ...x, products: e.target.checked ? [...x.products, p.slug] : x.products.filter((s) => s !== p.slug) }))
+                    }
+                  />
+                  <span className="min-w-0">{p.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="mt-1 text-xs text-muted">With chosen products, the discount and minimum order count only those products in the cart.</p>
+        </fieldset>
+
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm sm:col-span-2">
+          <span>
+            <span className="font-medium">Show on product page</span>
+            <span className="block text-xs text-muted">Customers see this code in an “Offers” box and can apply it in one tap</span>
+          </span>
+          <Toggle checked={!!c.showOnProduct} onChange={(v) => setC((x) => ({ ...x, showOnProduct: v }))} label="Show on product page" />
+        </label>
+        {c.showOnProduct && (
+          <label className="block sm:col-span-2">
+            <span className="label">Offer text (optional)</span>
+            <input maxLength={120} value={c.description} onChange={set("description")} className="input" placeholder="Extra ₹80 off on this product" />
+          </label>
+        )}
         {error && <p className="text-sm text-err sm:col-span-2">{error}</p>}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>

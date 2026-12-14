@@ -151,7 +151,8 @@ export default function ProductForm({ id }) {
                   index={i}
                   pack={pk}
                   total={packs.length}
-                  onChange={(v) => setPacks(packs.map((x, j) => (j === i ? v : x)))}
+                  onChange={(update) => setP((x) => ({ ...x, variants: x.variants.map((y, j) => (j === i ? update(y) : y)) }))}
+                  onBusy={setUploading}
                   onRemove={() => setPacks(packs.filter((_, j) => j !== i))}
                   onMove={(dir) => {
                     const j = i + dir;
@@ -323,8 +324,9 @@ function Rows({ rows, onChange, blank, cols, addLabel, stack = false }) {
 
 const TONE_NAMES = { yellow: "Yellow", red: "Red", pink: "Pink", blue: "Blue", green: "Green", black: "Black" };
 
-function PackEditor({ index, pack, total, onChange, onRemove, onMove }) {
-  const set = (k, v) => onChange({ ...pack, [k]: v });
+function PackEditor({ index, pack, total, onChange, onRemove, onMove, onBusy }) {
+  // Functional update: an image upload finishing later must not undo typing done meanwhile.
+  const set = (k, v) => onChange((cur) => ({ ...cur, [k]: v }));
   const listText = (v) => (Array.isArray(v) ? v.join("\n") : v || "");
   const pct = off(Number(pack.price), Number(pack.mrp));
   const countLines = (v) => listText(v).split("\n").filter((x) => x.trim()).length;
@@ -373,6 +375,13 @@ function PackEditor({ index, pack, total, onChange, onRemove, onMove }) {
         <F label="Free gifts" hint="One per line, e.g. 1 Car Wash Mitt" className="sm:col-span-2">
           <textarea rows={3} value={listText(pack.gifts)} onChange={(e) => set("gifts", e.target.value.split("\n"))} className="input resize-y" />
         </F>
+        <div className="sm:col-span-4">
+          <span className="label">Pack image (optional)</span>
+          <p className="mb-2 text-xs text-muted">Small picture shown next to this pack in the phone pack list. Empty = main product photo.</p>
+          <div className="w-24">
+            <ImageUploader images={pack.image ? [pack.image] : []} onChange={(v) => set("image", v[v.length - 1] || "")} max={1} onBusy={onBusy} single />
+          </div>
+        </div>
       </div>
       {Number(pack.price) > 0 && (
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
@@ -387,7 +396,7 @@ function PackEditor({ index, pack, total, onChange, onRemove, onMove }) {
 }
 
 // Upload, reorder and remove images. `wide` shows banners in their own shape instead of squares.
-function ImageUploader({ images, onChange, max, mainBadge = false, wide = false, onBusy }) {
+function ImageUploader({ images, onChange, max, mainBadge = false, wide = false, single = false, onBusy }) {
   const { notify } = useStore();
   const [busy, setBusy] = useState(0);
   const fileRef = useRef(null);
@@ -426,7 +435,7 @@ function ImageUploader({ images, onChange, max, mainBadge = false, wide = false,
   const tile = wide ? "relative overflow-hidden rounded-lg border border-line bg-paper" : "group relative aspect-square overflow-hidden rounded-lg border border-line bg-paper";
   return (
     <>
-      <div className={wide ? "grid gap-3 sm:grid-cols-2" : "grid grid-cols-3 gap-3 xs:grid-cols-4 sm:grid-cols-5"}>
+      <div className={wide ? "grid gap-3 sm:grid-cols-2" : single ? "grid grid-cols-1" : "grid grid-cols-3 gap-3 xs:grid-cols-4 sm:grid-cols-5"}>
         {images.map((src, i) => (
           <div key={src + i} className={tile}>
             {wide ? (

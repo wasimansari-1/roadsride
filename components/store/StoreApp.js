@@ -48,7 +48,7 @@ function cartReducer(state, action) {
   }
 }
 
-export default function StoreApp({ initialProducts, settings }) {
+export default function StoreApp({ initialProducts, settings, offers = [] }) {
   const [route, setRoute] = useState({ name: "home", param: "", rest: [], query: {} });
   const [cart, dispatch] = useReducer(cartReducer, []);
   const [cartLoaded, setCartLoaded] = useState(false);
@@ -153,8 +153,9 @@ export default function StoreApp({ initialProducts, settings }) {
       setCartOpen,
       notify,
       choosePack: setPicking,
+      offers,
     }),
-    [products, bySlug, settings, route, cart, lines, addToCart, cartOpen, notify]
+    [products, bySlug, settings, offers, route, cart, lines, addToCart, cartOpen, notify]
   );
 
 

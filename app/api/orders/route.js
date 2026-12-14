@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { getDb } from "@/lib/db";
 import { getSettings, computeTotals, findCoupon } from "@/lib/store";
+import { couponProblem } from "@/lib/pricing";
 import { str, num, isPhone, isPincode, isEmail, cleanPhone, readJson } from "@/lib/validate";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
 
@@ -91,7 +92,7 @@ export async function POST(req) {
   const coupon = body.coupon ? await findCoupon(db, body.coupon) : null;
   if (body.coupon && !coupon) return bad("This coupon code is not valid");
   const totals = computeTotals(lines, settings, coupon);
-  if (coupon && totals.discount === 0) return bad(`Coupon needs a minimum order of ₹${coupon.minOrder}`);
+  if (coupon && totals.discount === 0) return bad(couponProblem(lines, coupon) || "This coupon cannot be used on this order");
 
   // Reserve stock atomically; roll back if any line fails.
   const reserved = [];

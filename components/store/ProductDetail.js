@@ -2,11 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Check, Truck, RotateCcw, Banknote, MessageCircle, ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
+import { Check, Truck, RotateCcw, Banknote, MessageCircle, ChevronLeft, ChevronRight, ChevronDown, ShoppingBag } from "lucide-react";
 import { useStore } from "./context";
 import ProductCard from "./ProductCard";
 import NotFound from "./NotFound";
-import { PackSelector } from "./Packs";
+import { PackSelector, PackSheet } from "./Packs";
+import { OffersBox } from "./Offers";
+import { DeliveryTimeline } from "./Delivery";
 import { Img, Price, QtyStepper, SectionHead, Stars } from "./ui";
 import { inr } from "@/lib/format";
 import { defaultPackLabel, findPack } from "@/lib/packs";
@@ -19,7 +21,9 @@ export default function ProductDetail({ slug }) {
   const [img, setImg] = useState(0);
   const [variant, setVariant] = useState(() => defaultPackLabel(product));
   const [qty, setQty] = useState(1);
+  const [sheet, setSheet] = useState(false);
   const scroller = useRef(null);
+  const thumbs = useRef(null);
 
   useEffect(() => {
     if (product) document.title = `${product.name} | RoadsRide`;
@@ -43,6 +47,8 @@ export default function ProductDetail({ slug }) {
     setImg(n);
     const el = scroller.current;
     if (el) el.scrollTo({ left: el.clientWidth * n, behavior: "smooth" });
+    // Keep the active thumbnail in view on phones.
+    thumbs.current?.children[n]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
   }
 
   function onScroll() {
@@ -92,22 +98,20 @@ export default function ProductDetail({ slug }) {
                 <button type="button" onClick={() => showImage(img + 1)} className="absolute top-1/2 right-2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/90 shadow-sm hover:bg-white sm:flex" aria-label="Next image">
                   <ChevronRight className="h-5 w-5" />
                 </button>
-                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 sm:hidden">
-                  {images.map((_, i) => (
-                    <span key={i} className={`h-1.5 rounded-full transition-all ${i === img ? "w-5 bg-ink" : "w-1.5 bg-ink/30"}`} />
-                  ))}
-                </div>
+                <span className="absolute right-2.5 bottom-2.5 rounded-full bg-ink/70 px-2 py-0.5 text-xs font-medium text-white sm:hidden">
+                  {img + 1}/{images.length}
+                </span>
               </>
             )}
           </div>
           {images.length > 1 && (
-            <div className="no-scrollbar mt-3 hidden gap-2 overflow-x-auto sm:flex">
+            <div ref={thumbs} className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto sm:mt-3">
               {images.map((src, i) => (
                 <button
                   key={src + i}
                   type="button"
                   onClick={() => showImage(i)}
-                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white ${i === img ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"}`}
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-white sm:h-20 sm:w-20 ${i === img ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"}`}
                   aria-label={`Show image ${i + 1}`}
                 >
                   <Img src={src} alt="" sizes="80px" />
@@ -171,6 +175,8 @@ export default function ProductDetail({ slug }) {
             </p>
           )}
 
+          <OffersBox product={product} />
+
           {settings.whatsapp && (
             <a href={`https://wa.me/${settings.whatsapp}?text=${waText}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink hover:underline">
               <MessageCircle className="h-4 w-4" /> Ask a question on WhatsApp
@@ -182,6 +188,8 @@ export default function ProductDetail({ slug }) {
             <Perk icon={Truck} title={settings.freeShippingAbove > 0 ? `Free delivery over ${inr(settings.freeShippingAbove)}` : "Free delivery"} />
             <Perk icon={RotateCcw} title="10-day returns" />
           </div>
+
+          {!soldOut && <DeliveryTimeline settings={settings} className="mt-4" />}
 
           {product.highlights?.length > 0 && (
             <div className="mt-8">
@@ -247,24 +255,46 @@ export default function ProductDetail({ slug }) {
         </section>
       )}
 
-      {/* Sticky buy bar on phones */}
+      {/* Sticky buy bar on phones, with a pack "dropdown" when the product has packs */}
       {!soldOut && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur sm:hidden">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0">
-              <p className="text-lg leading-none font-bold">{inr(price * qty)}</p>
-              {qty > 1 && <p className="mt-1 text-xs text-muted">{qty} × {inr(price)}</p>}
-            </div>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-2.5 shadow-[0_-6px_20px_-12px_rgba(21,23,27,0.35)] backdrop-blur sm:hidden">
+          {v && (
+            <button
+              type="button"
+              onClick={() => setSheet(true)}
+              className="mb-2 flex w-full items-center gap-2.5 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-left"
+              aria-haspopup="dialog"
+              aria-label={`Selected pack: ${v.label}. Change pack`}
+            >
+              <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-line bg-white">
+                <Img src={v.image || product.images?.[0]} alt="" sizes="36px" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] leading-tight text-muted">Selected pack</span>
+                <span className="block truncate text-sm leading-tight font-semibold">{v.label}</span>
+              </span>
+              <span className="shrink-0 text-sm font-bold">{inr(v.price)}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted" />
+            </button>
+          )}
+          <div className="flex items-center gap-2.5">
+            {!v && (
+              <div className="min-w-0">
+                <p className="text-lg leading-none font-bold">{inr(price * qty)}</p>
+                {qty > 1 && <p className="mt-1 text-xs text-muted">{qty} × {inr(price)}</p>}
+              </div>
+            )}
             <button type="button" className="btn-outline px-3 py-3" onClick={() => addToCart(product, { variant, qty })} aria-label="Add to cart">
               <ShoppingBag className="h-5 w-5" />
             </button>
             <button type="button" className="btn-primary flex-1 py-3" onClick={buyNow}>
-              Buy now
+              Buy now{v ? ` · ${inr(price * qty)}` : ""}
             </button>
           </div>
         </div>
       )}
-      <div className="h-16 sm:hidden" />
+      <div className={`sm:hidden ${v ? "h-32" : "h-16"}`} />
+      {sheet && <PackSheet product={product} value={variant} onChange={setVariant} onClose={() => setSheet(false)} />}
     </>
   );
 }

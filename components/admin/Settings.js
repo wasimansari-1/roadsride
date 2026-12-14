@@ -92,6 +92,32 @@ export default function Settings() {
           </label>
         </Card>
 
+        <Card title="Delivery estimate">
+          <p className="-mt-1 text-xs text-muted">Shown as a timeline on the product and checkout pages: Ordered → Shipped → Delivered.</p>
+          <div className="grid gap-4 xs:grid-cols-3">
+            <Field label="Ships in (days)"><input type="number" min={0} max={10} value={s.dispatchDays} onChange={set("dispatchDays")} className="input" /></Field>
+            <Field label="Delivered from (days)"><input type="number" min={1} max={30} value={s.deliveryMinDays} onChange={set("deliveryMinDays")} className="input" /></Field>
+            <Field label="Delivered by (days)"><input type="number" min={1} max={30} value={s.deliveryMaxDays} onChange={set("deliveryMaxDays")} className="input" /></Field>
+          </div>
+        </Card>
+
+        <Card title="Checkout offer pop-up">
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+            <span>
+              <span className="font-medium">Show the offer pop-up at checkout</span>
+              <span className="block text-xs text-muted">Customer enters mobile (and email) to unlock a coupon. Numbers appear in Subscribers → Offer leads.</span>
+            </span>
+            <Toggle checked={!!s.offerPopupEnabled} onChange={(v) => setS((x) => ({ ...x, offerPopupEnabled: v }))} label="Show offer pop-up" />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Coupon code to give" hint="Create it first in Coupons, e.g. ROADSRIDE80">
+              <input value={s.offerPopupCode} onChange={(e) => setS((x) => ({ ...x, offerPopupCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") }))} className="input font-mono uppercase" />
+            </Field>
+            <Field label="Headline"><input value={s.offerPopupTitle} maxLength={40} onChange={set("offerPopupTitle")} className="input" placeholder="Get ₹80 OFF" /></Field>
+            <Field label="Small text" className="sm:col-span-2"><input value={s.offerPopupText} maxLength={100} onChange={set("offerPopupText")} className="input" /></Field>
+          </div>
+        </Card>
+
         <Card title="Reviews">
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>
@@ -157,9 +183,9 @@ function Card({ title, children, className = "" }) {
   );
 }
 
-function Field({ label, hint, children }) {
+function Field({ label, hint, className = "", children }) {
   return (
-    <label className="block min-w-0">
+    <label className={`block min-w-0 ${className}`}>
       <span className="label">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}

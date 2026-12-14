@@ -1,28 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Banknote, Lock, Tag, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { Banknote, Lock, Plus, Tag, X } from "lucide-react";
 import { useStore } from "./context";
 import { Img, Spinner, PageHead } from "./ui";
+import { DeliveryTimeline } from "./Delivery";
+import { COUPON_KEY, offersFor } from "./Offers";
 import { inr, INDIAN_STATES } from "@/lib/format";
+import { computeTotals, couponProblem, couponText } from "@/lib/pricing";
+
+const OfferPopup = dynamic(() => import("./OfferPopup"), { ssr: false });
 
 const ADDR_KEY = "rr_address_v1";
 const EMPTY = { name: "", phone: "", email: "", address: "", landmark: "", city: "", state: "", pincode: "" };
 
-function totalsFor(subtotal, settings, coupon) {
-  let discount = 0;
-  if (coupon && subtotal >= (coupon.minOrder || 0)) {
-    discount = coupon.type === "percent" ? Math.round((subtotal * coupon.value) / 100) : coupon.value;
-    if (coupon.maxDiscount) discount = Math.min(discount, coupon.maxDiscount);
-    discount = Math.min(discount, subtotal);
-  }
-  const after = subtotal - discount;
-  const shipping = subtotal === 0 || (settings.freeShippingAbove > 0 && after >= settings.freeShippingAbove) ? 0 : Number(settings.shippingFee) || 0;
-  return { discount, shipping, total: after + shipping };
-}
-
 export default function Checkout() {
-  const { lines, subtotal, settings, go, clearCart, notify } = useStore();
+  const { lines, subtotal, settings, go, clearCart, notify, offers, products, addToCart, choosePack } = useStore();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [note, setNote] = useState("");
@@ -40,15 +34,63 @@ export default function Checkout() {
     } catch {}
   }, []);
 
-  const t = useMemo(() => totalsFor(subtotal, settings, coupon), [subtotal, settings, coupon]);
+  const t = useMemo(() => computeTotals(lines, settings, coupon), [lines, settings, coupon]);
 
-  // Drop the coupon if the cart changes below its minimum.
+  // Drop the coupon if the cart changes so that it no longer applies.
   useEffect(() => {
-    if (coupon && subtotal < (coupon.minOrder || 0)) {
+    const problem = couponProblem(lines, coupon);
+    if (coupon && problem) {
       setCoupon(null);
-      setCouponMsg(`Coupon removed: minimum order is ${inr(coupon.minOrder)}`);
+      setCouponMsg(`${coupon.code} removed: ${problem}`);
     }
-  }, [subtotal, coupon]);
+  }, [lines, coupon]);
+
+  const applyCode = useCallback(
+    async (raw, { quiet = false } = {}) => {
+      const code = String(raw || "").trim().toUpperCase();
+      if (!code) return false;
+      setCouponLoading(true);
+      setCouponMsg("");
+      try {
+        const r = await fetch("/api/coupon", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, lines: lines.map((l) => ({ slug: l.slug, price: l.price, qty: l.qty })) }),
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        setCoupon(d.coupon);
+        setCouponInput("");
+        try {
+          localStorage.removeItem(COUPON_KEY);
+        } catch {}
+        if (!quiet) notify(`${d.coupon.code} applied`);
+        return true;
+      } catch (err) {
+        if (!quiet) setCouponMsg(err.message || "Could not apply coupon");
+        return false;
+      } finally {
+        setCouponLoading(false);
+      }
+    },
+    [lines, notify]
+  );
+
+  // A code saved from a product page's "Offers" box is applied on arrival.
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (autoTried.current || !lines.length) return;
+    autoTried.current = true;
+    let saved = "";
+    try {
+      saved = localStorage.getItem(COUPON_KEY) || "";
+    } catch {}
+    if (saved) applyCode(saved, { quiet: true });
+  }, [lines.length, applyCode]);
+
+  const cartSlugs = lines.map((l) => l.slug);
+  const available = offersFor(offers, cartSlugs).filter((o) => o.code !== coupon?.code);
+  const suggestions = products.filter((p) => !cartSlugs.includes(p.slug) && p.stock > 0).slice(0, 3);
 
   const set = (k) => (e) => {
     let v = e.target.value;
@@ -76,23 +118,7 @@ export default function Checkout() {
     return !Object.keys(e).length;
   }
 
-  async function applyCoupon() {
-    const code = couponInput.trim();
-    if (!code) return;
-    setCouponLoading(true);
-    setCouponMsg("");
-    try {
-      const r = await fetch("/api/coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, subtotal }) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
-      setCoupon(d.coupon);
-      setCouponInput("");
-    } catch (err) {
-      setCouponMsg(err.message || "Could not apply coupon");
-    } finally {
-      setCouponLoading(false);
-    }
-  }
+  const applyCoupon = () => applyCode(couponInput);
 
   async function placeOrder(e) {
     e.preventDefault();
@@ -196,6 +222,8 @@ export default function Checkout() {
             </div>
           </fieldset>
 
+          <DeliveryTimeline settings={settings} />
+
           <fieldset className="card p-4 sm:p-6">
             <legend className="sr-only">Payment</legend>
             <h2 className="mb-4 text-lg font-semibold">Payment</h2>
@@ -209,6 +237,36 @@ export default function Checkout() {
               </span>
             </label>
           </fieldset>
+
+          {suggestions.length > 0 && (
+            <section className="card p-4 sm:p-6" aria-labelledby="co-more">
+              <h2 id="co-more" className="mb-3 text-lg font-semibold">You might also like</h2>
+              <ul className="divide-y divide-line">
+                {suggestions.map((p) => (
+                  <li key={p.slug} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-line bg-paper">
+                      <Img src={p.images?.[0]} alt="" sizes="56px" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm leading-snug font-medium">{p.name}</p>
+                      <p className="mt-0.5 text-sm">
+                        <b>{inr(p.price)}</b>
+                        {p.mrp > p.price && <span className="ml-1.5 text-xs text-muted line-through">{inr(p.mrp)}</span>}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => (p.variants?.length ? choosePack(p) : addToCart(p, { open: false }))}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-ink hover:bg-brand-600"
+                      aria-label={`Add ${p.name}`}
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={2.5} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {/* Summary */}
@@ -266,6 +324,20 @@ export default function Checkout() {
                 </div>
               )}
               {couponMsg && <p className="mt-2 text-xs text-err">{couponMsg}</p>}
+              {!coupon && available.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                  {available.map((o) => (
+                    <li key={o.code} className="flex items-center gap-2 rounded-lg border border-dashed border-brand-700/40 bg-brand-50 px-3 py-2 text-xs">
+                      <span className="min-w-0 flex-1">
+                        <span className="font-mono font-bold">{o.code}</span> · {o.description || couponText(o)}
+                      </span>
+                      <button type="button" disabled={couponLoading} onClick={() => applyCode(o.code)} className="shrink-0 font-semibold underline-offset-2 hover:underline">
+                        Apply
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
@@ -295,6 +367,7 @@ export default function Checkout() {
           </div>
         </aside>
       </form>
+      {settings.offerPopupEnabled && !coupon && <OfferPopup settings={settings} onApply={(code) => applyCode(code)} />}
     </>
   );
 }
