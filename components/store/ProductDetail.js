@@ -13,6 +13,7 @@ import { Img, Price, QtyStepper, SectionHead, Stars } from "./ui";
 import { inr } from "@/lib/format";
 import { defaultPackLabel, findPack } from "@/lib/packs";
 import { relatedFor } from "@/lib/related";
+import ProductVideos from "./ProductVideos";
 
 const Reviews = dynamic(() => import("./Reviews"), { ssr: false });
 
@@ -216,6 +217,8 @@ export default function ProductDetail({ slug }) {
               </div>
             </div>
           )}
+
+          <ProductVideos videos={product.videos} title={product.videosTitle} name={product.name} />
 
           {product.descImages?.length > 0 && (
             <div className="mt-6 space-y-3">

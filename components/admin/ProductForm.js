@@ -8,11 +8,12 @@ import { AdminHead, Loading, ErrorBox, Toggle } from "./shared";
 import { Img, Spinner } from "../store/ui";
 import { inr, off } from "@/lib/format";
 import { BADGE_TONES } from "@/lib/packs";
+import { parseYouTube, ytThumb } from "@/lib/youtube";
 
 const BLANK = {
   name: "", slug: "", category: "", sku: "", price: "", mrp: "", stock: 50, sort: 10, badge: "",
   featured: false, codAdvance: false, active: true, images: [], variants: [], highlights: [], description: "", specs: [],
-  descImages: [], offerHeading: "", defaultPack: "", related: [],
+  descImages: [], offerHeading: "", defaultPack: "", related: [], videos: [], videosTitle: "",
 };
 
 const BLANK_PACK = { label: "", price: "", mrp: "", badge: "", badgeTone: "yellow", items: [], gifts: [] };
@@ -205,6 +206,13 @@ export default function ProductForm({ id }) {
               <p className="mb-2 text-xs text-muted">Long images (A+ style) shown full-width under the description. Any shape, max 12.</p>
               <ImageUploader images={p.descImages || []} onChange={(v) => set("descImages", v)} max={12} wide onBusy={setUploading} />
             </div>
+          </Section>
+
+          <Section title="YouTube videos" subtitle="Paste YouTube or Shorts links. Shown under the description on the product page. Up to 8. Tall = Shorts, Wide = normal videos.">
+            <F label="Heading above the videos">
+              <input value={p.videosTitle || ""} maxLength={80} placeholder="Watch it in action" onChange={(e) => set("videosTitle", e.target.value)} className="input" />
+            </F>
+            <VideoEditor videos={p.videos || []} onChange={(v) => set("videos", v)} />
           </Section>
 
           <Section title="Specifications" subtitle="For example Material, Size, Weight, In the box.">
@@ -564,6 +572,106 @@ function RelatedPicker({ value, onChange, products, self }) {
               ))
             )}
           </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// YouTube links for the product page; each can be shown tall (Shorts) or wide.
+function VideoEditor({ videos, onChange }) {
+  const [link, setLink] = useState("");
+  const [msg, setMsg] = useState("");
+  const full = videos.length >= 8;
+
+  function add() {
+    const v = parseYouTube(link);
+    if (!v) return setMsg("This is not a YouTube video link");
+    if (videos.some((x) => x.id === v.id)) return setMsg("This video is already added");
+    onChange([...videos, v]);
+    setLink("");
+    setMsg("");
+  }
+  const move = (i, d) => {
+    const next = [...videos];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+  };
+  const edit = (i, patch) => onChange(videos.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  return (
+    <div className="mt-4 space-y-3">
+      {videos.length > 0 && (
+        <ol className="divide-y divide-line rounded-lg border border-line">
+          {videos.map((v, i) => (
+            <li key={v.id} className="flex items-center gap-2 p-2">
+              <a href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noreferrer" className="relative h-12 w-20 shrink-0 overflow-hidden rounded-md bg-ink" aria-label="Open on YouTube">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={ytThumb(v.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </a>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs text-muted">youtu.be/{v.id}</span>
+                <span className="mt-1 inline-flex overflow-hidden rounded-md border border-line text-[11px] font-semibold">
+                  {[
+                    [true, "Tall"],
+                    [false, "Wide"],
+                  ].map(([val, label]) => (
+                    <button key={label} type="button" onClick={() => edit(i, { short: val })} aria-pressed={v.short === val} title={val ? "For YouTube Shorts" : "For normal videos"} className={`whitespace-nowrap px-2 py-1 ${v.short === val ? "bg-ink text-white" : "bg-white text-muted hover:text-ink"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </span>
+              </span>
+              <span className="flex shrink-0">
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="flex h-8 w-7 items-center justify-center rounded text-muted hover:bg-ink/5 disabled:opacity-30" aria-label="Move up">
+                  <ChevronUp className="h-4 w-4" />
+                </button>
+                <button type="button" disabled={i === videos.length - 1} onClick={() => move(i, 1)} className="flex h-8 w-7 items-center justify-center rounded text-muted hover:bg-ink/5 disabled:opacity-30" aria-label="Move down">
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={() => onChange(videos.filter((_, j) => j !== i))} className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-rose-50 hover:text-err" aria-label="Remove video">
+                  <X className="h-4 w-4" />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {full ? (
+        <p className="text-xs text-muted">8 videos added. Remove one to add another.</p>
+      ) : (
+        <div>
+          <div className="flex gap-2">
+            <input
+              value={link}
+              onChange={(e) => {
+                setLink(e.target.value);
+                setMsg("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+              onPaste={(e) => {
+                // A pasted link is added straight away, so it is not lost if "Add" is skipped.
+                const v = parseYouTube(e.clipboardData.getData("text"));
+                if (v && !videos.some((x) => x.id === v.id)) {
+                  e.preventDefault();
+                  onChange([...videos, v]);
+                  setMsg("");
+                }
+              }}
+              placeholder="https://youtube.com/shorts/..."
+              className="input min-w-0"
+              aria-label="YouTube link"
+            />
+            <button type="button" onClick={add} disabled={!link.trim()} className="btn-outline shrink-0 px-4 py-2">
+              Add
+            </button>
+          </div>
+          {msg && <p className="mt-1.5 text-xs text-err">{msg}</p>}
         </div>
       )}
     </div>
