@@ -1,0 +1,266 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Truck, RotateCcw, Banknote, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { useStore } from "./context";
+import ProductCard from "./ProductCard";
+import NotFound from "./NotFound";
+import { Img, Price, QtyStepper, SectionHead } from "./ui";
+import { inr } from "@/lib/format";
+
+export default function ProductDetail({ slug }) {
+  const { bySlug, products, addToCart, go, settings } = useStore();
+  const product = bySlug.get(slug);
+  const [img, setImg] = useState(0);
+  const [variant, setVariant] = useState(product?.variants?.[0]?.label || "");
+  const [qty, setQty] = useState(1);
+  const scroller = useRef(null);
+
+  useEffect(() => {
+    if (product) document.title = `${product.name} | RoadsRide`;
+    return () => {
+      document.title = "RoadsRide | Car & Bike Accessories – Drive Smart. Stay Safe.";
+    };
+  }, [product]);
+
+  if (!product) return <NotFound />;
+
+  const v = variant ? product.variants.find((x) => x.label === variant) : null;
+  const price = v ? v.price : product.price;
+  const mrp = v ? v.mrp : product.mrp;
+  const soldOut = product.stock <= 0;
+  const maxQty = Math.max(1, Math.min(20, product.stock));
+  const related = products.filter((p) => p.slug !== product.slug).sort((a, b) => (b.category === product.category) - (a.category === product.category)).slice(0, 4);
+  const images = product.images?.length ? product.images : [""];
+
+  function showImage(i) {
+    const n = (i + images.length) % images.length;
+    setImg(n);
+    const el = scroller.current;
+    if (el) el.scrollTo({ left: el.clientWidth * n, behavior: "smooth" });
+  }
+
+  function onScroll() {
+    const el = scroller.current;
+    if (!el) return;
+    const n = Math.round(el.scrollLeft / el.clientWidth);
+    if (n !== img) setImg(n);
+  }
+
+  const waText = encodeURIComponent(`Hi, I want to know more about: ${product.name}`);
+
+  return (
+    <>
+      <div className="container-x pt-4 sm:pt-6">
+        <nav className="flex min-w-0 items-center gap-1.5 text-sm text-muted" aria-label="Breadcrumb">
+          <a href="#/" className="shrink-0 hover:text-ink">Home</a>
+          <span aria-hidden="true">/</span>
+          <a href={`#/shop?cat=${encodeURIComponent(product.category)}`} className="shrink-0 hover:text-ink">
+            {product.category || "Shop"}
+          </a>
+          <span aria-hidden="true">/</span>
+          <span className="truncate text-ink">{product.name}</span>
+        </nav>
+      </div>
+
+      <section className="container-x grid gap-8 pt-5 lg:grid-cols-2 lg:gap-12 lg:pt-8">
+        {/* Gallery */}
+        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <div className="relative overflow-hidden rounded-xl border border-line bg-white">
+            <div ref={scroller} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto">
+              {images.map((src, i) => (
+                <div key={src + i} className="relative aspect-square w-full shrink-0 snap-center">
+                  <Img src={src} alt={`${product.name} – image ${i + 1}`} priority={i === 0} sizes="(max-width: 1024px) 100vw, 50vw" />
+                </div>
+              ))}
+            </div>
+            {images.length > 1 && (
+              <>
+                <button type="button" onClick={() => showImage(img - 1)} className="absolute top-1/2 left-2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/90 shadow-sm hover:bg-white sm:flex" aria-label="Previous image">
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button type="button" onClick={() => showImage(img + 1)} className="absolute top-1/2 right-2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white/90 shadow-sm hover:bg-white sm:flex" aria-label="Next image">
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 sm:hidden">
+                  {images.map((_, i) => (
+                    <span key={i} className={`h-1.5 rounded-full transition-all ${i === img ? "w-5 bg-ink" : "w-1.5 bg-ink/30"}`} />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+          {images.length > 1 && (
+            <div className="no-scrollbar mt-3 hidden gap-2 overflow-x-auto sm:flex">
+              {images.map((src, i) => (
+                <button
+                  key={src + i}
+                  type="button"
+                  onClick={() => showImage(i)}
+                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white ${i === img ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"}`}
+                  aria-label={`Show image ${i + 1}`}
+                >
+                  <Img src={src} alt="" sizes="80px" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="min-w-0">
+          {product.badge && <span className="mb-3 inline-block rounded bg-brand px-2 py-0.5 text-xs font-semibold">{product.badge}</span>}
+          <h1 className="text-2xl leading-tight font-bold sm:text-3xl">{product.name}</h1>
+          <p className="mt-2 text-sm text-muted">
+            {product.category}
+            {product.sku && <> · SKU {product.sku}</>}
+          </p>
+
+          <div className="mt-5">
+            <Price price={price} mrp={mrp} size="lg" />
+            <p className="mt-1 text-xs text-muted">Inclusive of all taxes</p>
+          </div>
+
+          {product.variants?.length > 0 && (
+            <div className="mt-6">
+              <p className="mb-2 text-sm font-semibold">Choose pack</p>
+              <div className="grid grid-cols-2 gap-2 xs:grid-cols-3">
+                {product.variants.map((x) => (
+                  <button
+                    key={x.label}
+                    type="button"
+                    onClick={() => setVariant(x.label)}
+                    className={`min-w-0 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
+                      variant === x.label ? "border-ink bg-brand-50" : "border-line bg-white hover:border-ink/30"
+                    }`}
+                  >
+                    <span className="block truncate text-sm font-medium">{x.label}</span>
+                    <span className="block text-sm font-bold">{inr(x.price)}</span>
+                    {x.mrp > x.price && <span className="block text-xs text-muted line-through">{inr(x.mrp)}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            {!soldOut && <QtyStepper value={qty} max={maxQty} onChange={(n) => setQty(Math.max(1, Math.min(maxQty, n)))} />}
+            {soldOut ? (
+              <span className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-err">Out of stock</span>
+            ) : product.stock <= 10 ? (
+              <span className="text-sm font-medium text-warn">Only {product.stock} left</span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-sm font-medium text-ok">
+                <span className="h-2 w-2 rounded-full bg-ok" /> In stock
+              </span>
+            )}
+          </div>
+
+          <div className="mt-5 grid gap-3 xs:grid-cols-2">
+            <button type="button" disabled={soldOut} className="btn-outline py-3.5 text-base" onClick={() => addToCart(product, { variant, qty })}>
+              Add to cart
+            </button>
+            <button
+              type="button"
+              disabled={soldOut}
+              className="btn-primary py-3.5 text-base"
+              onClick={() => {
+                addToCart(product, { variant, qty, open: false });
+                go("checkout");
+              }}
+            >
+              Buy now
+            </button>
+          </div>
+
+          {settings.whatsapp && (
+            <a href={`https://wa.me/${settings.whatsapp}?text=${waText}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink hover:underline">
+              <MessageCircle className="h-4 w-4" /> Ask a question on WhatsApp
+            </a>
+          )}
+
+          <div className="mt-6 grid gap-px overflow-hidden rounded-xl border border-line bg-line text-sm sm:grid-cols-3">
+            <Perk icon={Banknote} title="Cash on Delivery" />
+            <Perk icon={Truck} title={settings.freeShippingAbove > 0 ? `Free delivery over ${inr(settings.freeShippingAbove)}` : "Free delivery"} />
+            <Perk icon={RotateCcw} title="10-day returns" />
+          </div>
+
+          {product.highlights?.length > 0 && (
+            <div className="mt-8">
+              <h2 className="mb-3 text-lg font-semibold">Highlights</h2>
+              <ul className="space-y-2.5">
+                {product.highlights.map((h) => (
+                  <li key={h} className="flex gap-2.5 text-[15px] text-ink-2">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" strokeWidth={3} />
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {product.description && (
+            <div className="mt-8">
+              <h2 className="mb-3 text-lg font-semibold">Description</h2>
+              <div className="space-y-3 text-[15px] leading-relaxed text-muted">
+                {product.description.split(/\n{2,}/).map((para, i) => (
+                  <p key={i} className="whitespace-pre-line">{para}</p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {product.specs?.length > 0 && (
+            <div className="mt-8">
+              <h2 className="mb-3 text-lg font-semibold">Specifications</h2>
+              <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
+                {product.specs.map((s) => (
+                  <div key={s.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-4 py-3 text-sm">
+                    <dt className="text-muted">{s.label}</dt>
+                    <dd className="font-medium">{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <section className="container-x pt-16 sm:pt-20">
+          <SectionHead title="You may also like" />
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+            {related.map((p) => (
+              <ProductCard key={p.slug} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Sticky buy bar on phones */}
+      {!soldOut && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur sm:hidden">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0">
+              <p className="text-lg leading-none font-bold">{inr(price * qty)}</p>
+              {qty > 1 && <p className="mt-1 text-xs text-muted">{qty} × {inr(price)}</p>}
+            </div>
+            <button type="button" className="btn-primary ml-auto flex-1 py-3" onClick={() => addToCart(product, { variant, qty })}>
+              Add to cart
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="h-16 sm:hidden" />
+    </>
+  );
+}
+
+function Perk({ icon: Icon, title }) {
+  return (
+    <div className="flex items-center gap-2.5 bg-white px-3.5 py-3">
+      <Icon className="h-4 w-4 shrink-0 text-brand-700" />
+      <span className="font-medium">{title}</span>
+    </div>
+  );
+}
