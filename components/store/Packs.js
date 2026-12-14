@@ -7,60 +7,74 @@ import { Img } from "./ui";
 import { inr, off } from "@/lib/format";
 import { BADGE_TONES, packsOf, defaultPackLabel, findPack } from "@/lib/packs";
 
-// Radio-card list of packs: price, MRP, saving, what is inside and the free gifts.
-export function PackSelector({ product, value, onChange, compact = false }) {
+// One boxed "bundle selector": a header, then slim rows. Only the chosen pack opens up to
+// show everything inside it, so the whole list stays short on every screen size.
+export function PackSelector({ product, value, onChange }) {
   const packs = packsOf(product);
   if (!packs.length) return null;
+  const best = Math.max(...packs.map((p) => off(p.price, p.mrp)));
   return (
-    <fieldset className="min-w-0">
-      <legend className="mb-3 text-base font-semibold">{product.offerHeading || "Choose your pack"}</legend>
-      <div className="space-y-2.5" role="radiogroup">
+    <fieldset className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_10px_30px_-12px_rgba(21,23,27,0.28)]">
+      <legend className="sr-only">{product.offerHeading || "Choose your pack"}</legend>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-brand-50 px-3.5 py-2.5 sm:px-4" aria-hidden="true">
+        <p className="flex items-center gap-2 text-sm font-bold sm:text-base">
+          <Gift className="h-4 w-4 shrink-0 text-brand-700" />
+          {product.offerHeading || "Choose your pack"}
+        </p>
+        {best > 0 && <span className="text-xs font-semibold text-ok">Save up to {best}%</span>}
+      </div>
+      <div role="radiogroup" className="divide-y divide-line">
         {packs.map((p) => {
           const on = p.label === value;
           const pct = off(p.price, p.mrp);
+          const gifts = p.gifts?.length || 0;
           return (
             <label
               key={p.label}
-              className={`relative block cursor-pointer rounded-xl border-2 bg-white p-3 transition-colors sm:p-4 ${
-                on ? "border-ink bg-brand-50" : "border-line hover:border-ink/30"
-              } ${p.badge ? "mt-3" : ""}`}
+              className={`relative block cursor-pointer px-3.5 py-3 transition-colors sm:px-4 ${on ? "bg-brand-50/70" : "hover:bg-paper"}`}
             >
+              {on && <span className="absolute inset-y-0 left-0 w-1 bg-ink" aria-hidden="true" />}
               <input type="radio" name={`pack-${product.slug}`} className="sr-only" checked={on} onChange={() => onChange(p.label)} />
-              {p.badge && (
-                <span className={`absolute -top-2.5 right-3 max-w-[60%] truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ${BADGE_TONES[p.badgeTone] || BADGE_TONES.yellow}`}>
-                  {p.badge}
-                </span>
-              )}
               <span className="flex items-start gap-3">
-                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-ink bg-ink" : "border-line bg-white"}`}>
-                  {on && <span className="h-2 w-2 rounded-full bg-brand" />}
+                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-ink bg-ink" : "border-ink/25 bg-white"}`}>
+                  {on && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                    <span className="min-w-0 font-semibold break-words">{p.label}</span>
-                    <span className="flex items-baseline gap-2">
-                      {p.mrp > p.price && <span className="text-sm text-muted line-through">{inr(p.mrp)}</span>}
-                      <span className="text-lg leading-none font-bold">{inr(p.price)}</span>
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="text-sm leading-snug font-semibold sm:text-[15px]">{p.label}</span>
+                      {p.badge && (
+                        <span className={`ml-1.5 inline-block translate-y-[-1px] rounded-full px-1.5 py-px align-middle text-[10px] leading-4 font-bold tracking-wide uppercase ${BADGE_TONES[p.badgeTone] || BADGE_TONES.yellow}`}>
+                          {p.badge}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end leading-tight sm:flex-row-reverse sm:items-baseline sm:gap-2">
+                      <span className="text-base font-bold sm:text-lg">{inr(p.price)}</span>
+                      {p.mrp > p.price && <span className="text-xs text-muted line-through">{inr(p.mrp)}</span>}
                     </span>
                   </span>
-                  {pct > 0 && (
-                    <span className="mt-1 block text-xs font-semibold text-ok">
-                      You save {inr(p.mrp - p.price)} ({pct}% off)
-                    </span>
-                  )}
-                  {!compact && (p.items?.length > 0 || p.gifts?.length > 0) && (
-                    <span className="mt-2.5 block space-y-1.5 text-[13px] sm:text-sm">
+                  <span className="-mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:mt-0.5">
+                    {pct > 0 && <span className="font-semibold text-ok">Save {inr(p.mrp - p.price)} ({pct}% off)</span>}
+                    {!on && gifts > 0 && (
+                      <span className="inline-flex items-center gap-1 font-medium text-rose-700">
+                        <Gift className="h-3 w-3" /> +{gifts} free {gifts === 1 ? "gift" : "gifts"}
+                      </span>
+                    )}
+                  </span>
+                  {on && (p.items?.length > 0 || gifts > 0) && (
+                    <span className="mt-2 grid gap-1 text-[13px]">
                       {p.items?.map((t) => (
-                        <span key={t} className="flex gap-2 text-ink-2">
+                        <span key={t} className="flex gap-1.5 text-ink-2">
                           <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" strokeWidth={3} />
                           <span className="min-w-0 break-words">{t}</span>
                         </span>
                       ))}
                       {p.gifts?.map((t) => (
-                        <span key={t} className="flex gap-2 text-ink-2">
+                        <span key={t} className="flex gap-1.5 text-ink-2">
                           <Gift className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
                           <span className="min-w-0 break-words">
-                            <b className="font-semibold text-rose-700">Free gift:</b> {t}
+                            <b className="font-semibold text-rose-700">Free:</b> {t}
                           </span>
                         </span>
                       ))}
