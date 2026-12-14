@@ -12,6 +12,7 @@ import { COUPON_KEY, offersFor } from "./Offers";
 import { inr, INDIAN_STATES } from "@/lib/format";
 import { computeTotals, couponProblem, couponText, codMethod } from "@/lib/pricing";
 
+const ADDED_HERE_KEY = "rr_checkout_added";
 const OfferPopup = dynamic(() => import("./OfferPopup"), { ssr: false });
 
 const ADDR_KEY = "rr_address_v1";
@@ -103,6 +104,25 @@ export default function Checkout() {
     } catch {}
     if (saved) applyCode(saved, { quiet: true });
   }, [lines.length, applyCode]);
+
+  // Items the customer came to checkout with can't be removed here (only their quantity changes);
+  // items added on this page from "You might also like" can. Kept per tab so a reload keeps it.
+  const mainKeys = useRef(null);
+  const [addedKeys, setAddedKeys] = useState([]);
+  useEffect(() => {
+    if (!lines.length) return;
+    let saved = [];
+    try {
+      saved = JSON.parse(sessionStorage.getItem(ADDED_HERE_KEY) || "[]");
+    } catch {}
+    const keys = lines.map((l) => l.key);
+    if (!mainKeys.current) mainKeys.current = new Set(keys.filter((k) => !saved.includes(k)));
+    const added = keys.filter((k) => !mainKeys.current.has(k));
+    setAddedKeys(added);
+    try {
+      sessionStorage.setItem(ADDED_HERE_KEY, JSON.stringify(added));
+    } catch {}
+  }, [lines]);
 
   const cartSlugs = lines.map((l) => l.slug);
   const available = offersFor(offers, cartSlugs).filter((o) => o.code !== coupon?.code);
@@ -347,6 +367,7 @@ export default function Checkout() {
                     ))}
                     <SummaryQty
                       line={l}
+                      removable={addedKeys.includes(l.key)}
                       onChange={(q) => setQty(l.key, q)}
                       onRemove={() => {
                         removeItem(l.key);
@@ -476,16 +497,18 @@ function Row({ label, value, className = "" }) {
 }
 
 // Small − / + control in the order summary; − on the last one removes the item.
-function SummaryQty({ line, onChange, onRemove }) {
+function SummaryQty({ line, removable, onChange, onRemove }) {
   const max = Math.min(20, line.stock || 20);
+  const atOne = line.qty <= 1;
   const btn = "flex h-8 w-8 items-center justify-center text-ink hover:bg-ink/5 disabled:opacity-40";
   return (
     <div className="mt-2 inline-flex h-8 items-center rounded-lg border border-line bg-white">
       <button
         type="button"
-        onClick={() => (line.qty <= 1 ? onRemove() : onChange(line.qty - 1))}
-        className={`${btn} ${line.qty <= 1 ? "hover:text-err" : ""}`}
-        aria-label={line.qty <= 1 ? `Remove ${line.name}` : "Decrease quantity"}
+        onClick={() => (atOne ? onRemove() : onChange(line.qty - 1))}
+        disabled={atOne && !removable}
+        className={`${btn} ${atOne && removable ? "hover:text-err" : ""}`}
+        aria-label={atOne ? `Remove ${line.name}` : "Decrease quantity"}
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
