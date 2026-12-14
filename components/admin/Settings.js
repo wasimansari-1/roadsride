@@ -90,6 +90,13 @@ export default function Settings() {
             </span>
             <Toggle checked={s.codEnabled} onChange={(v) => setS((x) => ({ ...x, codEnabled: v }))} label="Accept orders" />
           </label>
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+            <span>
+              <span className="font-medium">“You might also like” at checkout</span>
+              <span className="block text-xs text-muted">Shows the products picked for each cart item (Products → edit → You might also like)</span>
+            </span>
+            <Toggle checked={s.checkoutSuggestions !== false} onChange={(v) => setS((x) => ({ ...x, checkoutSuggestions: v }))} label="You might also like at checkout" />
+          </label>
         </Card>
 
         <Card title="Online payment (PayU)">

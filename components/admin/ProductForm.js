@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Upload, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Gift, Check } from "lucide-react";
+import { ArrowLeft, Upload, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Gift, Check, Search } from "lucide-react";
 import { useStore } from "../store/context";
 import { api, compressImage } from "./api";
 import { AdminHead, Loading, ErrorBox, Toggle } from "./shared";
@@ -12,7 +12,7 @@ import { BADGE_TONES } from "@/lib/packs";
 const BLANK = {
   name: "", slug: "", category: "", sku: "", price: "", mrp: "", stock: 50, sort: 10, badge: "",
   featured: false, codAdvance: false, active: true, images: [], variants: [], highlights: [], description: "", specs: [],
-  descImages: [], offerHeading: "", defaultPack: "",
+  descImages: [], offerHeading: "", defaultPack: "", related: [],
 };
 
 const BLANK_PACK = { label: "", price: "", mrp: "", badge: "", badgeTone: "yellow", items: [], gifts: [] };
@@ -29,12 +29,14 @@ export default function ProductForm({ id }) {
   const [uploading, setUploading] = useState(0);
   const [slugTouched, setSlugTouched] = useState(!!id);
   const [cats, setCats] = useState(settings.categories);
+  const [all, setAll] = useState([]);
 
   useEffect(() => {
     api("settings").then((d) => setCats(d.settings.categories)).catch(() => {});
-    if (!id) return;
     api("products")
       .then((d) => {
+        setAll(d.products);
+        if (!id) return;
         const found = d.products.find((x) => x._id === id);
         if (!found) throw new Error("Product not found");
         setP({ ...BLANK, ...found });
@@ -216,6 +218,10 @@ export default function ProductForm({ id }) {
               ]}
               addLabel="Add specification"
             />
+          </Section>
+
+          <Section title="You might also like" subtitle="Shown on this product's page and at checkout when it is in the cart. Up to 8. None picked = similar products are shown.">
+            <RelatedPicker value={p.related || []} onChange={(v) => set("related", v)} products={all} self={p.slug} />
           </Section>
         </div>
 
@@ -483,5 +489,83 @@ function ImageUploader({ images, onChange, max, mainBadge = false, wide = false,
       </div>
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
     </>
+  );
+}
+
+// Pick and order the products shown in "You might also like".
+function RelatedPicker({ value, onChange, products, self }) {
+  const [q, setQ] = useState("");
+  const bySlug = new Map(products.map((x) => [x.slug, x]));
+  const chosen = value.filter((s) => bySlug.has(s));
+  const term = q.trim().toLowerCase();
+  const options = products.filter(
+    (x) => x.slug !== self && !chosen.includes(x.slug) && (!term || `${x.name} ${x.sku || ""} ${x.category || ""}`.toLowerCase().includes(term))
+  );
+  const move = (i, d) => {
+    const next = [...chosen];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+  };
+  const full = chosen.length >= 8;
+
+  return (
+    <div className="space-y-3">
+      {chosen.length > 0 && (
+        <ol className="divide-y divide-line rounded-lg border border-line">
+          {chosen.map((s, i) => {
+            const x = bySlug.get(s);
+            return (
+              <li key={s} className="flex items-center gap-2 p-2">
+                <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-line bg-paper">
+                  <Img src={x.images?.[0]} alt="" sizes="40px" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-1 text-sm font-medium">{x.name}</span>
+                  <span className="block text-xs text-muted">{inr(x.price)}{x.active === false ? " · hidden" : x.stock <= 0 ? " · out of stock" : ""}</span>
+                </span>
+                <span className="flex shrink-0">
+                  <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="flex h-8 w-7 items-center justify-center rounded text-muted hover:bg-ink/5 disabled:opacity-30" aria-label="Move up">
+                    <ChevronUp className="h-4 w-4" />
+                  </button>
+                  <button type="button" disabled={i === chosen.length - 1} onClick={() => move(i, 1)} className="flex h-8 w-7 items-center justify-center rounded text-muted hover:bg-ink/5 disabled:opacity-30" aria-label="Move down">
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                  <button type="button" onClick={() => onChange(chosen.filter((y) => y !== s))} className="flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-rose-50 hover:text-err" aria-label={`Remove ${x.name}`}>
+                    <X className="h-4 w-4" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {full ? (
+        <p className="text-xs text-muted">8 products picked. Remove one to add another.</p>
+      ) : (
+        <div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products to add" className="input pl-9" aria-label="Search products to add" />
+          </div>
+          <ul className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-line">
+            {options.length === 0 ? (
+              <li className="p-3 text-sm text-muted">No products found.</li>
+            ) : (
+              options.map((x) => (
+                <li key={x.slug} className="border-b border-line last:border-0">
+                  <button type="button" onClick={() => onChange([...chosen, x.slug])} className="flex w-full items-center gap-2 p-2 text-left hover:bg-brand-50">
+                    <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md border border-line bg-paper">
+                      <Img src={x.images?.[0]} alt="" sizes="36px" />
+                    </span>
+                    <span className="min-w-0 flex-1 line-clamp-1 text-sm">{x.name}</span>
+                    <Plus className="h-4 w-4 shrink-0 text-muted" />
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

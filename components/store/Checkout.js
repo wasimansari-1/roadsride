@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Banknote, CircleCheck, CreditCard, Lock, Plus, ShieldCheck, Tag, X } from "lucide-react";
+import { Banknote, CircleCheck, CreditCard, Lock, Minus, Plus, ShieldCheck, Tag, X } from "lucide-react";
 import { goToPayU } from "@/lib/pay-redirect";
 import { useStore } from "./context";
 import { Img, Spinner, PageHead } from "./ui";
 import { DeliveryTimeline } from "./Delivery";
+import { checkoutSuggestions } from "@/lib/related";
 import { COUPON_KEY, offersFor } from "./Offers";
 import { inr, INDIAN_STATES } from "@/lib/format";
 import { computeTotals, couponProblem, couponText, codMethod } from "@/lib/pricing";
@@ -17,7 +18,7 @@ const ADDR_KEY = "rr_address_v1";
 const EMPTY = { name: "", phone: "", email: "", address: "", landmark: "", city: "", state: "", pincode: "" };
 
 export default function Checkout() {
-  const { lines, subtotal, settings, go, clearCart, notify, offers, products, addToCart, choosePack } = useStore();
+  const { lines, subtotal, settings, go, clearCart, notify, offers, products, addToCart, choosePack, setQty, removeItem } = useStore();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [note, setNote] = useState("");
@@ -105,7 +106,7 @@ export default function Checkout() {
 
   const cartSlugs = lines.map((l) => l.slug);
   const available = offersFor(offers, cartSlugs).filter((o) => o.code !== coupon?.code);
-  const suggestions = products.filter((p) => !cartSlugs.includes(p.slug) && p.stock > 0).slice(0, 3);
+  const suggestions = settings.checkoutSuggestions === false ? [] : checkoutSuggestions(cartSlugs, products);
 
   const set = (k) => (e) => {
     let v = e.target.value;
@@ -337,7 +338,6 @@ export default function Checkout() {
                 <li key={l.key} className="flex gap-3 py-3 first:pt-0">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-line bg-paper">
                     <Img src={l.image} alt="" sizes="64px" />
-                    <span className="absolute -top-0 -right-0 flex h-5 min-w-5 items-center justify-center rounded-bl-md bg-ink px-1 text-[11px] font-bold text-white">{l.qty}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-medium">{l.name}</p>
@@ -345,6 +345,14 @@ export default function Checkout() {
                     {l.gifts?.map((g) => (
                       <p key={g} className="text-xs text-rose-700">Free: {g}</p>
                     ))}
+                    <SummaryQty
+                      line={l}
+                      onChange={(q) => setQty(l.key, q)}
+                      onRemove={() => {
+                        removeItem(l.key);
+                        notify(`Removed ${l.name}`);
+                      }}
+                    />
                   </div>
                   <p className="shrink-0 text-sm font-semibold">{inr(l.price * l.qty)}</p>
                 </li>
@@ -463,6 +471,28 @@ function Row({ label, value, className = "" }) {
     <div className={`flex justify-between gap-3 ${className}`}>
       <dt className="text-muted">{label}</dt>
       <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}
+
+// Small − / + control in the order summary; − on the last one removes the item.
+function SummaryQty({ line, onChange, onRemove }) {
+  const max = Math.min(20, line.stock || 20);
+  const btn = "flex h-8 w-8 items-center justify-center text-ink hover:bg-ink/5 disabled:opacity-40";
+  return (
+    <div className="mt-2 inline-flex h-8 items-center rounded-lg border border-line bg-white">
+      <button
+        type="button"
+        onClick={() => (line.qty <= 1 ? onRemove() : onChange(line.qty - 1))}
+        className={`${btn} ${line.qty <= 1 ? "hover:text-err" : ""}`}
+        aria-label={line.qty <= 1 ? `Remove ${line.name}` : "Decrease quantity"}
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <span className="w-7 text-center text-sm font-semibold tabular-nums">{line.qty}</span>
+      <button type="button" onClick={() => onChange(line.qty + 1)} disabled={line.qty >= max} className={btn} aria-label="Increase quantity">
+        <Plus className="h-3.5 w-3.5" />
+      </button>
     </div>
   );
 }

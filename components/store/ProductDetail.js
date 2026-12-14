@@ -12,6 +12,7 @@ import { DeliveryTimeline } from "./Delivery";
 import { Img, Price, QtyStepper, SectionHead, Stars } from "./ui";
 import { inr } from "@/lib/format";
 import { defaultPackLabel, findPack } from "@/lib/packs";
+import { relatedFor } from "@/lib/related";
 
 const Reviews = dynamic(() => import("./Reviews"), { ssr: false });
 
@@ -39,7 +40,7 @@ export default function ProductDetail({ slug }) {
   const mrp = v ? v.mrp : product.mrp;
   const soldOut = product.stock <= 0;
   const maxQty = Math.max(1, Math.min(20, product.stock));
-  const related = products.filter((p) => p.slug !== product.slug).sort((a, b) => (b.category === product.category) - (a.category === product.category)).slice(0, 4);
+  const related = relatedFor(product, products);
   const images = product.images?.length ? product.images : [""];
 
   function showImage(i) {
