@@ -3,6 +3,7 @@ import { adminOnly } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getSettings } from "@/lib/store";
 import { payuConfig } from "@/lib/payu";
+import { otpChannels } from "@/lib/otp-send";
 import { DEFAULT_SETTINGS } from "@/lib/seed-data";
 import { readJson, str, num } from "@/lib/validate";
 
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
 // Adds read-only gateway status for the Settings page (never the keys themselves).
 async function withPayu(db) {
   const { ready, mode } = payuConfig();
-  return { ...(await getSettings(db)), payuReady: ready, payuMode: mode };
+  const otp = otpChannels();
+  return { ...(await getSettings(db)), payuReady: ready, payuMode: mode, otpEmail: otp.email, otpSms: otp.sms };
 }
 
 export const GET = adminOnly(async () => {

@@ -18,6 +18,7 @@ function readVotes() {
 }
 
 export default function Reviews({ product }) {
+  const { settings, customer, openLogin } = useStore();
   const [filters, setFilters] = useState({ rating: 0, photos: false, sort: "recent", page: 1 });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -61,7 +62,15 @@ export default function Reviews({ product }) {
     <section id="reviews" ref={top} className="container-x scroll-mt-24 pt-16 sm:pt-20" aria-labelledby="reviews-title">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id="reviews-title" className="text-2xl font-bold sm:text-3xl">Customer reviews</h2>
-        <button type="button" className="btn-outline" onClick={() => setWriting(true)}>
+        <button
+          type="button"
+          className="btn-outline"
+          onClick={() =>
+            settings.reviewsRequireLogin && !customer
+              ? openLogin({ reason: "Log in with a one-time code to write a review. It only takes a few seconds.", onDone: () => setWriting(true) })
+              : setWriting(true)
+          }
+        >
           Write a review
         </button>
       </div>
@@ -267,8 +276,8 @@ function ReviewCard({ review: r, onPhoto }) {
 }
 
 function ReviewForm({ product, onClose, onPosted }) {
-  const { notify } = useStore();
-  const [form, setForm] = useState({ name: "", phone: "", text: "", rating: 0, website: "" });
+  const { customer, openLogin } = useStore();
+  const [form, setForm] = useState({ name: customer?.name || "", phone: "", text: "", rating: 0, website: "" });
   const [hover, setHover] = useState(0);
   const [photos, setPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -312,6 +321,11 @@ function ReviewForm({ product, onClose, onPosted }) {
         body: JSON.stringify({ ...form, product: product.slug, photos }),
       });
       const d = await r.json().catch(() => ({}));
+      if (d.needLogin) {
+        // Session ended while writing: log in again, then the form stays filled in.
+        openLogin({ reason: "Please log in again to post your review." });
+        throw new Error("Please log in, then press Submit again.");
+      }
       if (!r.ok) throw new Error(d.error || "Could not send your review");
       setDone(d.pending ? "pending" : "live");
       if (!d.pending) onPosted();
@@ -377,11 +391,19 @@ function ReviewForm({ product, onClose, onPosted }) {
             <label className="mt-4 block text-sm font-medium" htmlFor="rf-text">Your review</label>
             <textarea id="rf-text" rows={4} className="input mt-1.5 resize-y" maxLength={1500} placeholder="How was the quality? Would you recommend it?" value={form.text} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))} />
 
-            <label className="mt-4 block text-sm font-medium" htmlFor="rf-phone">
-              Mobile number <span className="font-normal text-muted">(optional)</span>
-            </label>
-            <input id="rf-phone" className="input mt-1.5" inputMode="numeric" autoComplete="tel" maxLength={14} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
-            <p className="mt-1 text-xs text-muted">Use the number from your order to get a “Verified buyer” tag. It is never shown publicly.</p>
+            {customer ? (
+              <p className="mt-3 text-xs text-muted">
+                Posting as {customer.phone ? `+91 ${customer.phone}` : customer.email}. If you ordered with this {customer.phone ? "number" : "email"}, your review gets a “Verified buyer” tag.
+              </p>
+            ) : (
+              <>
+                <label className="mt-4 block text-sm font-medium" htmlFor="rf-phone">
+                  Mobile number <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <input id="rf-phone" className="input mt-1.5" inputMode="numeric" autoComplete="tel" maxLength={14} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+                <p className="mt-1 text-xs text-muted">Use the number from your order to get a “Verified buyer” tag. It is never shown publicly.</p>
+              </>
+            )}
 
             {/* Honeypot: hidden from people, bots fill it in. */}
             <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} />

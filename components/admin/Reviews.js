@@ -162,7 +162,11 @@ export default function Reviews() {
                   </div>
                 )}
 
-                {r.phone && <p className="mt-2 text-xs text-muted">Phone (private): {r.phone}</p>}
+                {(r.phone || r.email) && (
+                  <p className="mt-2 text-xs break-all text-muted">
+                    {r.customerId ? "Logged-in customer" : "Contact"} (private): {[r.phone, r.email].filter(Boolean).join(" · ")}
+                  </p>
+                )}
 
                 {r.reply?.text && (
                   <div className="mt-2 rounded-lg border-l-4 border-brand bg-paper px-3 py-2 text-sm">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, ShoppingBag, Menu, X, Phone, Truck } from "lucide-react";
+import { Search, ShoppingBag, Menu, X, Phone, Truck, UserRound } from "lucide-react";
 import { useStore } from "./context";
 import { Logo, Img } from "./ui";
 import { inr } from "@/lib/format";
@@ -15,7 +15,7 @@ const NAV = [
 ];
 
 export default function Header() {
-  const { settings, route, cartCount, setCartOpen } = useStore();
+  const { settings, route, cartCount, setCartOpen, customer, channels, openAccount } = useStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -85,6 +85,22 @@ export default function Header() {
             >
               <Search className="h-5 w-5" />
             </button>
+            {(customer || channels.email || channels.sms) && (
+              <button
+                type="button"
+                className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-ink/5"
+                onClick={openAccount}
+                aria-label={customer ? "My account" : "Log in"}
+              >
+                {customer ? (
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-sm font-bold uppercase">
+                    {(customer.name || customer.phone || customer.email || "?").trim()[0]}
+                  </span>
+                ) : (
+                  <UserRound className="h-5 w-5" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               className="relative flex h-10 items-center gap-2 rounded-lg px-2.5 hover:bg-ink/5"

@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
-import { getSettings } from "@/lib/store";
+import { getSettings, reviewsNeedLogin } from "@/lib/store";
+import { getCustomer } from "@/lib/customer";
 import { saveImage } from "@/lib/images";
 import { str, text, num, cleanPhone, readJson } from "@/lib/validate";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
@@ -70,8 +71,15 @@ export async function POST(req) {
     const b = await readJson(req, 1_600_000);
     if (b.website) return Response.json({ ok: true, pending: true }); // honeypot
 
+    const db = await getDb();
+    const settings = await getSettings(db);
+    const customer = await getCustomer(db);
+    if (reviewsNeedLogin(settings) && !customer) {
+      return Response.json({ error: "Please log in to write a review", needLogin: true }, { status: 401 });
+    }
+
     const product = str(b.product, 120);
-    const name = str(b.name, 60);
+    const name = str(b.name, 60) || customer?.name || "";
     const rating = num(b.rating, { min: 0, max: 5 });
     const body = text(b.text, 1500);
     const phone = cleanPhone(b.phone);
@@ -80,25 +88,31 @@ export async function POST(req) {
     if (rating < 1) return Response.json({ error: "Please choose a star rating" }, { status: 400 });
     if (body.length < 10) return Response.json({ error: "Please write at least a few words (10+ characters)" }, { status: 400 });
 
-    const db = await getDb();
     const p = await db.collection("products").findOne({ slug: product, active: true }, { projection: { slug: 1, name: 1 } });
     if (!p) return Response.json({ error: "Product not found" }, { status: 404 });
+    if (customer && (await db.collection("reviews").findOne({ customerId: customer._id, product: p.slug }, { projection: { _id: 1 } }))) {
+      return Response.json({ error: "You have already reviewed this product. Thank you!" }, { status: 409 });
+    }
+    if (customer && !customer.name) await db.collection("customers").updateOne({ _id: customer._id }, { $set: { name } });
 
     const photos = [];
     for (const data of (Array.isArray(b.photos) ? b.photos : []).slice(0, 3)) {
       photos.push(await saveImage(db, data, { maxBytes: 450_000, kind: "review" }));
     }
 
-    // "Verified buyer" when this phone has a non-cancelled order containing the product.
+    // "Verified buyer" when the account's phone/email (or the phone typed in) has a real order of this product.
+    const who = [];
+    if (customer?.phone) who.push({ "customer.phone": customer.phone });
+    if (customer?.email) who.push({ "customer.email": customer.email });
+    if (!customer && phone.length === 10) who.push({ "customer.phone": phone });
     let verified = false;
-    if (phone.length === 10) {
+    if (who.length) {
       verified = !!(await db.collection("orders").findOne(
-        { "customer.phone": phone, "items.slug": product, status: { $nin: ["cancelled", "returned"] } },
+        { $or: who, "items.slug": product, status: { $nin: ["cancelled", "returned", "payment_pending"] } },
         { projection: { _id: 1 } }
       ));
     }
 
-    const settings = await getSettings(db);
     const status = settings.reviewsAutoApprove ? "approved" : "pending";
     await db.collection("reviews").insertOne({
       product: p.slug,
@@ -107,7 +121,9 @@ export async function POST(req) {
       rating,
       text: body,
       photos,
-      phone,
+      phone: customer?.phone || phone,
+      email: customer?.email || "",
+      customerId: customer?._id || null,
       verified,
       status,
       helpful: 0,

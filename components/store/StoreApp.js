@@ -20,6 +20,8 @@ const Contact = dynamic(() => import("./Contact"));
 const Policy = dynamic(() => import("./Policy"));
 const NotFound = dynamic(() => import("./NotFound"));
 const PackPicker = dynamic(() => import("./Packs"));
+const Login = dynamic(() => import("./Login"));
+const AccountSheet = dynamic(() => import("./Account"));
 
 const CART_KEY = "rr_cart_v1";
 
@@ -54,6 +56,26 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
   const [cartLoaded, setCartLoaded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState(null);
+
+  // Customer account (OTP login). Loaded in the browser because the page itself is cached for everyone.
+  const [customer, setCustomer] = useState(null);
+  const [channels, setChannels] = useState({ email: false, sms: false });
+  const [login, setLogin] = useState(null); // { reason, onDone } while the login sheet is open
+  const [accountOpen, setAccountOpen] = useState(false);
+  useEffect(() => {
+    fetch("/api/account/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        setCustomer(d.customer);
+        setChannels(d.channels || { email: false, sms: false });
+      })
+      .catch(() => {});
+  }, []);
+  const openLogin = useCallback((opts = {}) => setLogin(opts), []);
+  const logout = useCallback(async () => {
+    await fetch("/api/account/logout", { method: "POST" }).catch(() => {});
+    setCustomer(null);
+  }, []);
   const products = initialProducts;
 
   // Router: listen to the hash so back/forward buttons work like a normal site.
@@ -154,8 +176,14 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
       notify,
       choosePack: setPicking,
       offers,
+      customer,
+      setCustomer,
+      channels,
+      openLogin,
+      openAccount: () => (customer ? setAccountOpen(true) : setLogin({})),
+      logout,
     }),
-    [products, bySlug, settings, offers, route, cart, lines, addToCart, cartOpen, notify]
+    [products, bySlug, settings, offers, route, cart, lines, addToCart, cartOpen, notify, customer, channels, openLogin, logout]
   );
 
 
@@ -203,6 +231,8 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
       </div>
       <CartDrawer />
       {picking && <PackPicker product={picking} onClose={() => setPicking(null)} />}
+      {login && <Login reason={login.reason} onDone={login.onDone} onClose={() => setLogin(null)} />}
+      {accountOpen && customer && <AccountSheet onClose={() => setAccountOpen(false)} />}
       <WhatsAppButton number={settings.whatsapp} hideOnPhone={route.name === "product" || route.name === "checkout"} />
       <Toast toast={toast} onDone={() => setToast(null)} />
     </StoreContext.Provider>

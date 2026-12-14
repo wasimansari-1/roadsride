@@ -156,6 +156,23 @@ export default function Settings() {
         <Card title="Reviews">
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>
+              <span className="font-medium">Only logged-in customers can write reviews</span>
+              <span className="block text-xs text-muted">Customers log in with a one-time code on their mobile or email. Stops fake and spam reviews.</span>
+            </span>
+            <Toggle checked={!!s.reviewsRequireLogin} onChange={(v) => setS((x) => ({ ...x, reviewsRequireLogin: v }))} label="Require login for reviews" />
+          </label>
+          {s.reviewsRequireLogin && !s.otpEmail && !s.otpSms && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              No way to send login codes is set up yet, so reviews stay open to everyone for now. Add SMTP_* (email) or MSG91_* (SMS) settings in Vercel to switch login on.
+            </p>
+          )}
+          {(s.otpEmail || s.otpSms) && (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+              Login codes can be sent by: {[s.otpSms && "SMS", s.otpEmail && "email"].filter(Boolean).join(" and ")}.
+            </p>
+          )}
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+            <span>
               <span className="font-medium">Publish new reviews automatically</span>
               <span className="block text-xs text-muted">Off (recommended): new customer reviews wait in Admin → Reviews until you approve them</span>
             </span>

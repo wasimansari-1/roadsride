@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useStore } from "./context";
 import { Check, Package, Truck, Home as HomeIcon, ClipboardCheck, XCircle } from "lucide-react";
 import { PageHead, Spinner, Img } from "./ui";
 import { inr, fmtDate, STATUS_LABEL, STATUS_STYLE, PAY_METHOD_LABEL } from "@/lib/format";
@@ -15,6 +16,11 @@ const STEPS = [
 export default function Track() {
   const [orderId, setOrderId] = useState("");
   const [phone, setPhone] = useState("");
+  const { customer } = useStore();
+  // A logged-in customer's number is filled in for them.
+  useEffect(() => {
+    if (customer?.phone) setPhone((p) => p || customer.phone);
+  }, [customer?.phone]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [orders, setOrders] = useState(null);
