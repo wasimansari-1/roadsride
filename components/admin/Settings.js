@@ -166,9 +166,10 @@ export default function Settings() {
           </label>
           {s.reviewsRequireLogin && !s.otpEmail && !s.otpSms && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              No way to send login codes is set up yet, so reviews stay open to everyone for now. Add SMTP_* (email) or MSG91_* (SMS) settings in Vercel to switch login on.
+              No way to send login codes is set up yet, so reviews stay open to everyone for now. Add the Gmail address and App Password below and save.
             </p>
           )}
+          <LoginEmail s={s} setS={setS} />
           {(s.otpEmail || s.otpSms) && (
             <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
               Login codes can be sent by: {[s.otpSms && "SMS", s.otpEmail && "email"].filter(Boolean).join(" and ")}.
@@ -308,6 +309,51 @@ function BookingSettings({ s, setS }) {
         )}
         <p className="mt-1 text-xs text-muted">Example: up to ₹999 → ₹99, up to ₹1999 → ₹149, above ₹1999 → ₹199.</p>
       </div>
+    </div>
+  );
+}
+
+// Gmail account that sends customers their login codes.
+function LoginEmail({ s, setS }) {
+  const { notify } = useStore();
+  const [testing, setTesting] = useState(false);
+  async function test() {
+    setTesting(true);
+    try {
+      const d = await api("settings/test-email", { method: "POST" });
+      notify(`Test email sent to ${d.to}`);
+    } catch (e) {
+      notify(e.message, "err");
+    } finally {
+      setTesting(false);
+    }
+  }
+  return (
+    <div className="space-y-3 rounded-lg border border-line p-3">
+      <div>
+        <p className="text-sm font-medium">Email for login codes</p>
+        <p className="text-xs text-muted">A Gmail address with 2-Step Verification on, and an App Password from myaccount.google.com/apppasswords.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Gmail address">
+          <input type="email" value={s.smtpUser || ""} onChange={(e) => setS((x) => ({ ...x, smtpUser: e.target.value }))} placeholder="info.roadsride@gmail.com" className="input" autoComplete="off" />
+        </Field>
+        <Field label="App Password" hint={s.smtpPassSet ? "Saved. Leave empty to keep it." : "16 letters, spaces are fine"}>
+          <input
+            type="password"
+            value={s.smtpPass || ""}
+            onChange={(e) => setS((x) => ({ ...x, smtpPass: e.target.value }))}
+            placeholder={s.smtpPassSet ? "•••• •••• •••• ••••" : "abcd efgh ijkl mnop"}
+            className="input"
+            autoComplete="new-password"
+          />
+        </Field>
+      </div>
+      {s.smtpPassSet && s.smtpUser && (
+        <button type="button" onClick={test} disabled={testing} className="btn-outline px-4 py-2 text-sm">
+          {testing ? <Spinner /> : "Send test email"}
+        </button>
+      )}
     </div>
   );
 }

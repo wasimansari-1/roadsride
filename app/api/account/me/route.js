@@ -2,15 +2,18 @@ import { getCustomer, publicCustomer } from "@/lib/customer";
 import { otpChannels } from "@/lib/otp-send";
 import { str, readJson } from "@/lib/validate";
 import { getDb } from "@/lib/db";
+import { getSettings } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 // The logged-in customer (or null) and which login methods are available.
 export async function GET() {
-  const { email, sms } = otpChannels();
   try {
-    return Response.json({ customer: publicCustomer(await getCustomer()), channels: { email, sms } });
+    const db = await getDb();
+    const { email, sms } = otpChannels(await getSettings(db));
+    return Response.json({ customer: publicCustomer(await getCustomer(db)), channels: { email, sms } });
   } catch {
+    const { email, sms } = otpChannels();
     return Response.json({ customer: null, channels: { email, sms } });
   }
 }

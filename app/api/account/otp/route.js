@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { getDb } from "@/lib/db";
+import { getSettings } from "@/lib/store";
 import { otpChannels, sendOtp } from "@/lib/otp-send";
 import { hashCode } from "@/lib/customer";
 import { str, cleanPhone, isPhone, isEmail, readJson } from "@/lib/validate";
@@ -18,11 +19,12 @@ export async function POST(req) {
     if (channel === "email" ? !isEmail(target) : !isPhone(target)) {
       return Response.json({ error: channel === "email" ? "Please enter a valid email" : "Please enter a valid 10-digit mobile number" }, { status: 400 });
     }
-    if (!otpChannels()[channel]) {
+    const db = await getDb();
+    const settings = await getSettings(db);
+    if (!otpChannels(settings)[channel]) {
       return Response.json({ error: channel === "email" ? "Email login is not available. Please use your mobile number." : "Mobile login is not available. Please use your email." }, { status: 400 });
     }
 
-    const db = await getDb();
     const otps = db.collection("otps");
     const now = new Date();
     // At most one code a minute and five an hour for the same number/email.
@@ -32,7 +34,7 @@ export async function POST(req) {
 
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
     await otps.insertOne({ target, channel, hash: hashCode(target, code), attempts: 0, createdAt: now, expiresAt: new Date(now.getTime() + 10 * 60_000) });
-    await sendOtp(channel, target, code);
+    await sendOtp(channel, target, code, settings);
     return Response.json({ ok: true, channel });
   } catch (e) {
     console.error("OTP send failed", e);
