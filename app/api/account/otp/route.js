@@ -8,7 +8,8 @@ import { rateLimit, tooMany } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
-// POST { target }: a 10-digit mobile number or an email. Sends a 6-digit code.
+// POST { target, mode, name }: target is a 10-digit mobile number or an email. Sends a 6-digit code.
+// mode "login" needs an existing account; "signup" needs a name (an existing account just logs in).
 export async function POST(req) {
   if (!rateLimit(req, "otp-send", 5, 10 * 60_000)) return tooMany();
   try {
@@ -19,10 +20,17 @@ export async function POST(req) {
     if (channel === "email" ? !isEmail(target) : !isPhone(target)) {
       return Response.json({ error: channel === "email" ? "Please enter a valid email" : "Please enter a valid 10-digit mobile number" }, { status: 400 });
     }
+    const mode = b.mode === "signup" ? "signup" : b.mode === "login" ? "login" : "";
+    if (mode === "signup" && str(b.name, 60).length < 2) return Response.json({ error: "Please enter your name" }, { status: 400 });
+
     const db = await getDb();
     const settings = await getSettings(db);
     if (!otpChannels(settings)[channel]) {
       return Response.json({ error: channel === "email" ? "Email login is not available. Please use your mobile number." : "Mobile login is not available. Please use your email." }, { status: 400 });
+    }
+
+    if (mode === "login" && !(await db.collection("customers").findOne({ [channel === "email" ? "email" : "phone"]: target }, { projection: { _id: 1 } }))) {
+      return Response.json({ error: "No account found. Please sign up first.", noAccount: true }, { status: 404 });
     }
 
     const otps = db.collection("otps");

@@ -11,7 +11,7 @@ export async function GET() {
   try {
     const db = await getDb();
     const { email, sms } = otpChannels(await getSettings(db));
-    return Response.json({ customer: publicCustomer(await getCustomer(db)), channels: { email, sms } });
+    return Response.json({ customer: publicCustomer(await getCustomer(db, { renew: true })), channels: { email, sms } });
   } catch {
     const { email, sms } = otpChannels();
     return Response.json({ customer: null, channels: { email, sms } });

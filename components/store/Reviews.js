@@ -67,7 +67,7 @@ export default function Reviews({ product }) {
           className="btn-outline"
           onClick={() =>
             settings.reviewsRequireLogin && !customer
-              ? openLogin({ reason: "Log in with a one-time code to write a review. It only takes a few seconds.", onDone: () => setWriting(true) })
+              ? openLogin({ reason: "Log in or create a free account to write a review. It only takes a few seconds.", onDone: () => setWriting(true) })
               : setWriting(true)
           }
         >
@@ -323,7 +323,7 @@ function ReviewForm({ product, onClose, onPosted }) {
       const d = await r.json().catch(() => ({}));
       if (d.needLogin) {
         // Session ended while writing: log in again, then the form stays filled in.
-        openLogin({ reason: "Please log in again to post your review." });
+        openLogin({ reason: "Please log in or sign up to post your review. What you wrote is kept." });
         throw new Error("Please log in, then press Submit again.");
       }
       if (!r.ok) throw new Error(d.error || "Could not send your review");
