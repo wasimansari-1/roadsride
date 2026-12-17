@@ -9,11 +9,11 @@ import { Spinner, Stars } from "../store/ui";
 import { fmtDate } from "@/lib/format";
 
 const TABS = [
-  { key: "pending", label: "Waiting" },
-  { key: "approved", label: "Live" },
-  { key: "hidden", label: "Hidden" },
-  { key: "reported", label: "Reported" },
-  { key: "", label: "All" },
+  { key: "pending", label: "Waiting", active: "border-amber-500 bg-amber-500 text-white shadow-xs", idle: "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100" },
+  { key: "approved", label: "Live", active: "border-emerald-600 bg-emerald-600 text-white shadow-xs", idle: "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" },
+  { key: "hidden", label: "Hidden", active: "border-slate-700 bg-slate-700 text-white shadow-xs", idle: "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200/70" },
+  { key: "reported", label: "Reported", active: "border-rose-600 bg-rose-600 text-white shadow-xs", idle: "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100" },
+  { key: "", label: "All", active: "border-indigo-600 bg-indigo-600 text-white shadow-xs", idle: "border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100" },
 ];
 
 const STATUS_STYLE = {
@@ -97,21 +97,28 @@ export default function Reviews() {
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => { setTab(t.key); setPage(1); }}
-              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${tab === t.key ? "bg-ink text-white" : "bg-white text-ink-2 hover:bg-ink/5"}`}
-            >
-              {t.label}
-              {data && <span className={`ml-1.5 text-xs ${tab === t.key ? "text-white/70" : "text-muted"}`}>{countOf(t.key)}</span>}
-            </button>
-          ))}
+      <div className="card mb-4 flex flex-col gap-3 bg-gradient-to-br from-white via-paper to-brand-50/40 p-3.5 sm:p-4 md:flex-row md:items-center md:justify-between">
+        <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+          {TABS.map((t) => {
+            const on = tab === t.key;
+            return (
+              <button
+                key={t.key || "all"}
+                type="button"
+                onClick={() => { setTab(t.key); setPage(1); }}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-all ${on ? t.active : t.idle}`}
+              >
+                {t.label}
+                {data && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold ${on ? "bg-white/25 text-white" : "bg-white/90 text-ink shadow-2xs"}`}>
+                    {countOf(t.key)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-        <select value={product} onChange={(e) => { setProduct(e.target.value); setPage(1); }} className="input w-full md:w-72" aria-label="Filter by product">
+        <select value={product} onChange={(e) => { setProduct(e.target.value); setPage(1); }} className="input w-full border-indigo-200 bg-white font-medium md:w-72" aria-label="Filter by product">
           <option value="">All products</option>
           {products.map((p) => (
             <option key={p._id} value={p.slug}>{p.name}</option>

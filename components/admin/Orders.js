@@ -1,19 +1,45 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, Download, Phone, MessageCircle, Printer, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Download, Phone, MessageCircle, Printer, Trash2, ChevronLeft, ChevronRight, Calendar, RotateCcw } from "lucide-react";
 import { useStore } from "../store/context";
 import { api, downloadCsv } from "./api";
 import { AdminHead, Loading, ErrorBox, StatusBadge, Empty, Modal } from "./shared";
 import { Img, Spinner } from "../store/ui";
 import { inr, fmtDate, STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL } from "@/lib/format";
 
-const TABS = ["", "pending", "confirmed", "shipped", "delivered", "cancelled", "returned", "payment_pending"];
+const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled", "returned", "payment_pending"];
+
+const STATUS_TABS = [
+  { key: "", label: "All", active: "border-ink bg-ink text-white shadow-xs", idle: "border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400" },
+  { key: "pending", label: "Order placed", active: "border-amber-500 bg-amber-500 text-white shadow-xs", idle: "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100" },
+  { key: "confirmed", label: "Confirmed", active: "border-sky-600 bg-sky-600 text-white shadow-xs", idle: "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100" },
+  { key: "shipped", label: "Shipped", active: "border-indigo-600 bg-indigo-600 text-white shadow-xs", idle: "border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100" },
+  { key: "delivered", label: "Delivered", active: "border-emerald-600 bg-emerald-600 text-white shadow-xs", idle: "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" },
+  { key: "cancelled", label: "Cancelled", active: "border-rose-600 bg-rose-600 text-white shadow-xs", idle: "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100" },
+  { key: "returned", label: "Returned", active: "border-orange-600 bg-orange-600 text-white shadow-xs", idle: "border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100" },
+  { key: "payment_pending", label: "Awaiting payment", active: "border-violet-600 bg-violet-600 text-white shadow-xs", idle: "border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100" },
+  { key: "deleted", label: "Deleted", active: "border-red-700 bg-red-700 text-white shadow-xs", idle: "border-red-200 bg-red-50 text-red-800 hover:bg-red-100" },
+];
+
+const DATE_PRESETS = [
+  { key: "today", label: "Today" },
+  { key: "yesterday", label: "Yesterday" },
+  { key: "last_7", label: "Last 7 Days" },
+  { key: "last_30", label: "Last 30 Days" },
+  { key: "this_month", label: "This Month" },
+  { key: "last_6_months", label: "Last 6 Months" },
+  { key: "this_year", label: "This Year" },
+  { key: "last_year", label: "Last Year" },
+  { key: "all", label: "All Time" },
+];
+
 const PAY_TONE = { paid: "text-ok", advance_paid: "text-sky-700", failed: "text-err", refunded: "text-muted", pending: "text-muted" };
 
 export default function Orders() {
   const { route, notify } = useStore();
   const [status, setStatus] = useState(route.query.status || "");
+  const [date, setDate] = useState(route.query.date || "all");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -24,13 +50,13 @@ export default function Orders() {
 
   const load = useCallback(() => {
     setError("");
-    const params = new URLSearchParams({ page: String(page) });
+    const params = new URLSearchParams({ page: String(page), date });
     if (status) params.set("status", status);
     if (query) params.set("q", query);
     api(`orders?${params}`)
       .then(setData)
       .catch((e) => setError(e.message));
-  }, [page, status, query]);
+  }, [page, status, date, query]);
 
   useEffect(load, [load]);
 
@@ -56,7 +82,7 @@ export default function Orders() {
       let p = 1;
       let pages = 1;
       do {
-        const params = new URLSearchParams({ page: String(p) });
+        const params = new URLSearchParams({ page: String(p), date });
         if (status) params.set("status", status);
         if (query) params.set("q", query);
         const d = await api(`orders?${params}`);
@@ -79,11 +105,18 @@ export default function Orders() {
     }
   }
 
+  const activeDateLabel = DATE_PRESETS.find((d) => d.key === date)?.label || "All Time";
+  const activeStatusLabel = status === "deleted" ? "deleted" : status ? STATUS_LABEL[status].toLowerCase() : "";
+
   return (
     <>
       <AdminHead
         title="Orders"
-        subtitle={data ? `${data.total} ${status ? STATUS_LABEL[status].toLowerCase() : ""} orders` : " "}
+        subtitle={
+          data
+            ? `${data.total} ${activeStatusLabel} orders · ${activeDateLabel} · Total ${inr(data.totalAmount || 0)}`
+            : " "
+        }
         actions={
           <button type="button" className="btn-outline py-2" onClick={exportCsv} disabled={exporting}>
             {exporting ? <Spinner /> : <Download className="h-4 w-4" />} Export CSV
@@ -91,28 +124,71 @@ export default function Orders() {
         }
       />
 
-      <div className="no-scrollbar -mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3 xs:-mx-4 xs:px-4 sm:mx-0 sm:px-0">
-        {TABS.map((t) => (
-          <button
-            key={t || "all"}
-            type="button"
-            onClick={() => {
-              setStatus(t);
-              setPage(1);
-            }}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ${
-              status === t ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:border-ink/40"
-            }`}
-          >
-            {t ? STATUS_LABEL[t] : "All"}
-            {t && data?.counts?.[t] ? <span className={`text-xs ${status === t ? "text-white/70" : "text-muted"}`}>{data.counts[t]}</span> : null}
-          </button>
-        ))}
-      </div>
+      <div className="card mb-4 space-y-3 bg-gradient-to-br from-white via-paper to-brand-50/40 p-3.5 sm:p-4">
+        {/* Date filter */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-indigo-700 uppercase">
+            <Calendar className="h-3.5 w-3.5" /> Date
+          </span>
+          {DATE_PRESETS.map((d) => {
+            const on = date === d.key;
+            return (
+              <button
+                key={d.key}
+                type="button"
+                onClick={() => {
+                  setDate(d.key);
+                  setPage(1);
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
+                  on
+                    ? "border-indigo-600 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs"
+                    : "border-indigo-200/80 bg-white text-indigo-900/80 hover:border-indigo-400 hover:bg-indigo-50"
+                }`}
+              >
+                {d.label}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="relative mb-4">
-        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by order ID, name, phone or city" className="input pl-9" />
+        {/* Status tabs */}
+        <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pt-1">
+          {STATUS_TABS.map((t) => {
+            const on = status === t.key;
+            const count = t.key ? data?.counts?.[t.key] || 0 : data?.counts?.all ?? null;
+            return (
+              <button
+                key={t.key || "all"}
+                type="button"
+                onClick={() => {
+                  setStatus(t.key);
+                  setPage(1);
+                }}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all sm:text-sm ${
+                  on ? t.active : t.idle
+                }`}
+              >
+                {t.label}
+                {count !== null && count !== undefined && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold ${
+                      on ? "bg-white/25 text-white" : "bg-white/90 text-ink shadow-2xs"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by order ID, name, phone or city" className="input pl-9" />
+        </div>
       </div>
 
       {error ? (
@@ -215,6 +291,7 @@ export default function Orders() {
           onDeleted={() => {
             setOpenId("");
             load();
+            window.dispatchEvent(new Event("rr-admin-counts"));
           }}
         />
       )}
@@ -245,10 +322,24 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
   }
 
   async function remove() {
-    if (!confirm(`Delete order ${order.orderId} permanently? Stock will not be restored. Use "Cancelled" instead if you want stock back.`)) return;
+    const permanent = !!order.deleted;
+    const msg = permanent
+      ? `Permanently delete order ${order.orderId}? This cannot be undone.`
+      : `Move order ${order.orderId} to Deleted? You can view or restore it from the Deleted tab.`;
+    if (!confirm(msg)) return;
     try {
-      await api(`orders/${order._id}`, { method: "DELETE" });
-      notify("Order deleted");
+      await api(`orders/${order._id}${permanent ? "?permanent=1" : ""}`, { method: "DELETE" });
+      notify(permanent ? "Order permanently deleted" : "Order moved to Deleted");
+      onDeleted();
+    } catch (e) {
+      notify(e.message, "err");
+    }
+  }
+
+  async function restore() {
+    try {
+      await api(`orders/${order._id}`, { method: "PATCH", body: { restore: true } });
+      notify("Order restored");
       onDeleted();
     } catch (e) {
       notify(e.message, "err");
@@ -264,6 +355,7 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
     <Modal title={`Order ${order.orderId}`} onClose={onClose} wide>
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={order.status} />
+        {order.deleted && <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Deleted</span>}
         <span className="text-sm text-muted">{fmtDate(order.createdAt, true)}</span>
         <span className="text-sm text-muted">
           · {PAY_METHOD_LABEL[order.paymentMethod] || order.paymentMethod} ·{" "}
@@ -357,7 +449,7 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
         <div>
           <label className="label" htmlFor="od-status">Status</label>
           <select id="od-status" value={status} onChange={(e) => setStatus(e.target.value)} className="input">
-            {TABS.filter(Boolean).map((s) => (
+            {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>{STATUS_LABEL[s]}</option>
             ))}
           </select>
@@ -394,8 +486,13 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
 
       <div className="mt-6 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center">
         <button type="button" onClick={remove} className="btn-ghost text-err hover:bg-rose-50">
-          <Trash2 className="h-4 w-4" /> Delete
+          <Trash2 className="h-4 w-4" /> {order.deleted ? "Delete forever" : "Delete"}
         </button>
+        {order.deleted && (
+          <button type="button" onClick={restore} className="btn-outline border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">
+            <RotateCcw className="h-4 w-4" /> Restore order
+          </button>
+        )}
         <button type="button" onClick={() => printInvoice(order, settings)} className="btn-outline sm:ml-auto">
           <Printer className="h-4 w-4" /> Print invoice
         </button>

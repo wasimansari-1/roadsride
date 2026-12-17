@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const GET = adminOnly(async () => {
   const db = await getDb();
   const [orders, reviews, messages] = await Promise.all([
-    db.collection("orders").countDocuments({ status: "pending" }),
+    db.collection("orders").countDocuments({ status: "pending", deleted: { $ne: true } }),
     db.collection("reviews").countDocuments({ $or: [{ status: "pending" }, { reports: { $gt: 0 } }] }),
     db.collection("messages").countDocuments({ read: false }),
   ]);

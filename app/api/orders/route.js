@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { getSettings, computeTotals, findCoupon, paymentMethods } from "@/lib/store";
 import { couponProblem } from "@/lib/pricing";
 import { expireUnpaid } from "@/lib/orders";
+import { sendOrderEmails } from "@/lib/order-email";
 import { startPayment } from "@/lib/checkout-payment";
 import { str, num, isPhone, isPincode, isEmail, cleanPhone, readJson } from "@/lib/validate";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
@@ -141,6 +142,7 @@ export async function POST(req) {
     try {
       await db.collection("orders").insertOne(order);
       if (coupon) await db.collection("coupons").updateOne({ _id: coupon._id }, { $inc: { used: 1 } });
+      if (!online) await sendOrderEmails(order, settings);
       const pay = online ? await startPayment(db, order, req) : null;
       return Response.json({ ok: true, orderId: order.orderId, total: order.total, payNow: order.payNow, pay });
     } catch (e) {

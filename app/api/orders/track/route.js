@@ -14,7 +14,7 @@ export async function POST(req) {
     if (phone.length !== 10) return Response.json({ error: "Enter the mobile number used for the order" }, { status: 400 });
 
     const db = await getDb();
-    const query = { "customer.phone": phone };
+    const query = { "customer.phone": phone, deleted: { $ne: true } };
     if (orderId) query.orderId = orderId;
     const orders = await db
       .collection("orders")

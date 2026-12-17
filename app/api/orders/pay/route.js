@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { getSettings, paymentMethods } from "@/lib/store";
 import { PAYMENT_WINDOW_MIN } from "@/lib/orders";
+import { sendOrderEmails } from "@/lib/order-email";
 import { startPayment } from "@/lib/checkout-payment";
 import { str, cleanPhone, readJson } from "@/lib/validate";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
@@ -28,13 +29,15 @@ export async function POST(req) {
       if (!paymentMethods(settings, order.items || []).includes("COD")) return Response.json({ error: "Cash on Delivery is not available" }, { status: 400 });
       const total = order.total + (order.prepaidDiscount || 0);
       const now = new Date();
-      await db.collection("orders").updateOne(
+      const updated = await db.collection("orders").findOneAndUpdate(
         { _id: order._id, status: "payment_pending" },
         {
           $set: { paymentMethod: "COD", paymentStatus: "pending", prepaidDiscount: 0, total, payNow: 0, payLater: total, status: "pending", updatedAt: now },
           $push: { history: { status: "pending", at: now, note: "Customer switched to Cash on Delivery" } },
-        }
+        },
+        { returnDocument: "after" }
       );
+      if (updated) await sendOrderEmails(updated, settings);
       return Response.json({ ok: true, total });
     }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import ProductVideos from "./ProductVideos";
 
@@ -42,8 +43,17 @@ function Banners({ images, alt }) {
   );
 }
 
-// Product content as fold-out sections (one open at a time) so the page stays short.
+// Product content as independent fold-out sections so toggling one keeps earlier sections and scroll position steady.
 export default function ProductInfo({ product, settings }) {
+  const [openKeys, setOpenKeys] = useState(() => new Set());
+  const toggle = (key) => {
+    setOpenKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   const items = [];
   if (product.description || product.videos?.length || product.descImages?.length) {
     items.push({
@@ -93,16 +103,24 @@ export default function ProductInfo({ product, settings }) {
   if (!items.length) return null;
 
   return (
-    <div className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white">
-      {items.map((it) => (
-        <details key={it.key} name="product-info" className="group">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 font-semibold select-none hover:bg-paper sm:px-5 [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0">{it.title}</span>
-            <ChevronDown className="h-5 w-5 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" />
-          </summary>
-          <div className="space-y-4 px-4 pt-1 pb-5 sm:px-5">{it.body}</div>
-        </details>
-      ))}
+    <div className="mt-8 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white" style={{ overflowAnchor: "none" }}>
+      {items.map((it) => {
+        const isOpen = openKeys.has(it.key);
+        return (
+          <div key={it.key}>
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => toggle(it.key)}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-4 text-left font-semibold select-none hover:bg-paper sm:px-5"
+            >
+              <span className="min-w-0">{it.title}</span>
+              <ChevronDown className={`h-5 w-5 shrink-0 text-muted transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+            </button>
+            {isOpen && <div className="space-y-4 px-4 pt-1 pb-5 sm:px-5">{it.body}</div>}
+          </div>
+        );
+      })}
     </div>
   );
 }

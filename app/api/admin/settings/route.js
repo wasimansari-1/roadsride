@@ -25,13 +25,15 @@ export const GET = adminOnly(async () => {
 });
 
 export const PUT = adminOnly(async (req) => {
-  const b = await readJson(req, 20_000);
+  const b = await readJson(req, 100_000);
   const s = {};
+  const SNIPPET_KEYS = ["snippetHead", "snippetBody", "snippetFooter"];
   for (const [k, def] of Object.entries(DEFAULT_SETTINGS)) {
     if (b[k] === undefined || k === "codAdvanceSlabs" || k === "smtpPass") continue;
     if (typeof def === "number") s[k] = num(b[k]);
     else if (typeof def === "boolean") s[k] = !!b[k];
     else if (Array.isArray(def)) s[k] = (Array.isArray(b[k]) ? b[k] : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 30);
+    else if (SNIPPET_KEYS.includes(k)) s[k] = text(b[k], 25_000);
     else s[k] = k === "policyText" ? text(b[k], 4000) : str(b[k], 300);
   }
   if (s.smtpUser !== undefined) {

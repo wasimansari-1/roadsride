@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Upload, X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Plus, Gift, Check, Search } from "lucide-react";
 import { useStore } from "../store/context";
-import { api, compressImage } from "./api";
+import { addCategoryName, api, compressImage, saveCategories } from "./api";
 import { AdminHead, Loading, ErrorBox, Toggle } from "./shared";
 import { Img, Spinner } from "../store/ui";
 import { inr, off } from "@/lib/format";
@@ -23,13 +23,16 @@ function slugify(s) {
 }
 
 export default function ProductForm({ id }) {
-  const { settings, notify, go } = useStore();
+  const { settings, notify, go, reloadSettings } = useStore();
   const [p, setP] = useState(id ? null : BLANK);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [slugTouched, setSlugTouched] = useState(!!id);
   const [cats, setCats] = useState(settings.categories);
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCat, setNewCat] = useState("");
+  const [catSaving, setCatSaving] = useState(false);
   const [all, setAll] = useState([]);
 
   useEffect(() => {
@@ -81,6 +84,36 @@ export default function ProductForm({ id }) {
 
   const pct = off(Number(p.price), Number(p.mrp));
 
+  async function createCategory() {
+    if (catSaving) return;
+    const res = addCategoryName(cats, newCat);
+    if (res.error) {
+      notify(res.error, "err");
+      return;
+    }
+    if (res.existing) {
+      set("category", res.existing);
+      setNewCat("");
+      setShowNewCat(false);
+      notify(`Selected existing category "${res.existing}"`);
+      return;
+    }
+    setCatSaving(true);
+    try {
+      const saved = await saveCategories(res.next);
+      setCats(saved);
+      set("category", res.name);
+      reloadSettings?.();
+      setNewCat("");
+      setShowNewCat(false);
+      notify(`Category "${res.name}" created`);
+    } catch (err) {
+      notify(err.message, "err");
+    } finally {
+      setCatSaving(false);
+    }
+  }
+
   return (
     <form onSubmit={save}>
       <a href="/admin/products" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
@@ -122,12 +155,44 @@ export default function ProductForm({ id }) {
                 />
               </F>
               <F label="Category">
-                <select value={p.category} onChange={(e) => set("category", e.target.value)} className="input">
-                  <option value="">No category</option>
-                  {[...new Set([...cats, p.category].filter(Boolean))].map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                <div className="flex gap-2">
+                  <select value={p.category} onChange={(e) => set("category", e.target.value)} className="input min-w-0 flex-1">
+                    <option value="">No category</option>
+                    {[...new Set([...cats, p.category].filter(Boolean))].map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewCat((v) => !v)}
+                    className="btn-outline shrink-0 px-3 py-2 text-xs whitespace-nowrap"
+                    title="Create a new category"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> New
+                  </button>
+                </div>
+                {showNewCat && (
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      value={newCat}
+                      maxLength={40}
+                      onChange={(e) => setNewCat(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          createCategory();
+                        }
+                      }}
+                      placeholder="New category name"
+                      className="input min-w-0 flex-1 py-1.5 text-sm"
+                      disabled={catSaving}
+                      autoFocus
+                    />
+                    <button type="button" onClick={createCategory} disabled={catSaving || !newCat.trim()} className="btn-primary shrink-0 px-3 py-1.5 text-xs">
+                      {catSaving ? <Spinner /> : "Add"}
+                    </button>
+                  </div>
+                )}
               </F>
               <F label="SKU">
                 <input value={p.sku} onChange={(e) => set("sku", e.target.value)} className="input" />

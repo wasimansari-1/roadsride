@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Search, Pencil, Trash2, Star, Check } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Star, Check, Tags } from "lucide-react";
 import { useStore } from "../store/context";
 import { api } from "./api";
+import { CategoriesModal } from "./Categories";
 import { AdminHead, Loading, ErrorBox, Empty, Toggle } from "./shared";
 import { Img } from "../store/ui";
 import { inr } from "@/lib/format";
@@ -13,6 +14,7 @@ export default function Products() {
   const [list, setList] = useState(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
+  const [catOpen, setCatOpen] = useState(false);
 
   const load = useCallback(() => {
     setError("");
@@ -56,9 +58,14 @@ export default function Products() {
         title="Products"
         subtitle={list ? `${list.length} products · ${list.filter((p) => p.active).length} live on the store` : " "}
         actions={
-          <a href="/admin/products/new" className="btn-primary py-2">
-            <Plus className="h-4 w-4" /> Add product
-          </a>
+          <>
+            <button type="button" onClick={() => setCatOpen(true)} className="btn-outline py-2">
+              <Tags className="h-4 w-4" /> Categories
+            </button>
+            <a href="/admin/products/new" className="btn-primary py-2">
+              <Plus className="h-4 w-4" /> Add product
+            </a>
+          </>
         }
       />
       <div className="relative mb-4">
@@ -143,6 +150,7 @@ export default function Products() {
         </ul>
       )}
       <p className="mt-4 text-xs text-muted">Changes appear on the live store within a few seconds.</p>
+      {catOpen && <CategoriesModal products={list || []} onClose={() => setCatOpen(false)} />}
     </>
   );
 }

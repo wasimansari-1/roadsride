@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { X, Plus } from "lucide-react";
 import { useStore } from "../store/context";
-import { api } from "./api";
+import { addCategoryName, api } from "./api";
 import { AdminHead, Loading, ErrorBox, Toggle } from "./shared";
 import { Spinner } from "../store/ui";
 
 export default function Settings() {
-  const { notify } = useStore();
+  const { notify, reloadSettings } = useStore();
   const [s, setS] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -31,6 +31,7 @@ export default function Settings() {
     try {
       const d = await api("settings", { method: "PUT", body: s });
       setS(d.settings);
+      reloadSettings?.();
       notify("Settings saved. The store updates in a few seconds.");
     } catch (err) {
       notify(err.message, "err");
@@ -40,9 +41,16 @@ export default function Settings() {
   }
 
   function addCat() {
-    const c = newCat.trim();
-    if (!c || s.categories.includes(c)) return;
-    setS((x) => ({ ...x, categories: [...x.categories, c] }));
+    const res = addCategoryName(s.categories, newCat);
+    if (res.error) {
+      notify(res.error, "err");
+      return;
+    }
+    if (res.existing) {
+      notify(`Category "${res.existing}" already exists`, "err");
+      return;
+    }
+    setS((x) => ({ ...x, categories: res.next }));
     setNewCat("");
   }
 
@@ -117,8 +125,20 @@ export default function Settings() {
             </span>
             <Toggle checked={!!s.onlinePaymentEnabled} onChange={(v) => setS((x) => ({ ...x, onlinePaymentEnabled: v }))} label="Accept online payment" />
           </label>
-          <Field label="Extra discount for online payment (%)" hint="0 = no extra discount. Shown as “Extra X% off” at checkout.">
+          <Field label="Extra discount for online payment (%)" hint="0 = no extra discount. Automatically applied and shown in Order Summary when customer picks Pay Online.">
             <input type="number" min={0} max={50} value={s.prepaidDiscountPercent} onChange={set("prepaidDiscountPercent")} className="input" />
+          </Field>
+          <Field
+            label="Prepaid offer badge text (Pay Online button)"
+            hint='e.g. "Pay Online & Get Extra 5% OFF" or "Free Express Delivery". Shown as a colorful blinking badge on the Pay Online option.'
+          >
+            <input
+              value={s.prepaidOfferText || ""}
+              maxLength={100}
+              onChange={(e) => setS((x) => ({ ...x, prepaidOfferText: e.target.value }))}
+              placeholder="Pay Online & Get Extra 5% OFF"
+              className="input"
+            />
           </Field>
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>

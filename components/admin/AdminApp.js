@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  LayoutDashboard, ShoppingCart, Package, Users, TicketPercent, Mail, Settings as SettingsIcon,
+  LayoutDashboard, ShoppingCart, Package, Tags, Code2, Users, TicketPercent, Mail, Settings as SettingsIcon,
   LogOut, Menu, X, ExternalLink, Newspaper, Star,
 } from "lucide-react";
 import { useStore } from "../store/context";
@@ -14,22 +14,26 @@ const Dashboard = dynamic(() => import("./Dashboard"));
 const Orders = dynamic(() => import("./Orders"));
 const Products = dynamic(() => import("./Products"));
 const ProductForm = dynamic(() => import("./ProductForm"));
+const Categories = dynamic(() => import("./Categories"));
 const Customers = dynamic(() => import("./Customers"));
 const Coupons = dynamic(() => import("./Coupons"));
 const Messages = dynamic(() => import("./Messages"));
 const Subscribers = dynamic(() => import("./Subscribers"));
 const Settings = dynamic(() => import("./Settings"));
+const CodeSnippets = dynamic(() => import("./CodeSnippets"));
 const Reviews = dynamic(() => import("./Reviews"));
 
 const NAV = [
   { key: "", label: "Dashboard", icon: LayoutDashboard },
   { key: "orders", label: "Orders", icon: ShoppingCart },
   { key: "products", label: "Products", icon: Package },
+  { key: "categories", label: "Categories", icon: Tags },
   { key: "reviews", label: "Reviews", icon: Star },
   { key: "customers", label: "Customers", icon: Users },
   { key: "coupons", label: "Coupons", icon: TicketPercent },
   { key: "messages", label: "Messages", icon: Mail },
   { key: "subscribers", label: "Subscribers", icon: Newspaper },
+  { key: "snippets", label: "Code Snippets", icon: Code2 },
   { key: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -155,6 +159,9 @@ function Shell({ admin, onLogout }) {
     case "products":
       view = sub ? <ProductForm key={sub} id={sub === "new" ? "" : sub} /> : <Products />;
       break;
+    case "categories":
+      view = <Categories />;
+      break;
     case "customers":
       view = <Customers />;
       break;
@@ -169,6 +176,9 @@ function Shell({ admin, onLogout }) {
       break;
     case "settings":
       view = <Settings />;
+      break;
+    case "snippets":
+      view = <CodeSnippets />;
       break;
     case "reviews":
       view = <Reviews />;

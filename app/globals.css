@@ -118,6 +118,21 @@
   animation: rr-marquee 30s linear infinite;
   will-change: transform;
 }
+@keyframes rr-pay-blink {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55), 0 4px 14px -2px rgba(245, 158, 11, 0.45);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0), 0 6px 20px -2px rgba(236, 72, 153, 0.55);
+    filter: brightness(1.1);
+  }
+}
+.rr-pay-blink {
+  animation: rr-pay-blink 1.25s ease-in-out infinite;
+}
 .rr-marquee:hover .rr-marquee-track {
   animation-play-state: paused;
 }

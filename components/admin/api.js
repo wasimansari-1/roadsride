@@ -20,6 +20,22 @@ export async function api(path, { method = "GET", body } = {}) {
 
 export { compressImage } from "@/lib/compress-image";
 
+/** Validate and append a category name to an existing list (case-insensitive deduplication, max 30). */
+export function addCategoryName(cats, raw) {
+  const name = String(raw || "").trim().slice(0, 40);
+  if (!name) return { error: "Enter a category name" };
+  const existing = cats.find((c) => c.toLowerCase() === name.toLowerCase());
+  if (existing) return { existing };
+  if (cats.length >= 30) return { error: "Maximum 30 categories allowed" };
+  return { next: [...cats, name], name };
+}
+
+/** Persist the store category list via admin settings and return the saved list. */
+export async function saveCategories(categories) {
+  const d = await api("settings", { method: "PUT", body: { categories } });
+  return d.settings.categories;
+}
+
 export function downloadCsv(filename, rows) {
   const esc = (v) => {
     const s = v === null || v === undefined ? "" : String(v);

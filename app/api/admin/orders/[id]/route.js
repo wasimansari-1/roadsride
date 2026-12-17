@@ -17,6 +17,15 @@ export const PATCH = adminOnly(async (req, { params }) => {
   const order = await orders.findOne({ _id: oid(id) });
   if (!order) return Response.json({ error: "Order not found" }, { status: 404 });
 
+  if (b.restore) {
+    const r = await orders.findOneAndUpdate(
+      { _id: order._id },
+      { $set: { deleted: false, updatedAt: new Date() }, $unset: { deletedAt: "" } },
+      { returnDocument: "after" }
+    );
+    return Response.json({ order: serialize(r) });
+  }
+
   const set = { updatedAt: new Date() };
   const push = {};
   if (b.courier !== undefined) set.courier = str(b.courier, 60);
@@ -53,7 +62,13 @@ export const PATCH = adminOnly(async (req, { params }) => {
 
 export const DELETE = adminOnly(async (req, { params }) => {
   const { id } = await params;
+  const permanent = new URL(req.url).searchParams.get("permanent") === "1";
   const db = await getDb();
-  await db.collection("orders").deleteOne({ _id: oid(id) });
-  return Response.json({ ok: true });
+  if (permanent) {
+    await db.collection("orders").deleteOne({ _id: oid(id) });
+  } else {
+    const now = new Date();
+    await db.collection("orders").updateOne({ _id: oid(id) }, { $set: { deleted: true, deletedAt: now, updatedAt: now } });
+  }
+  return Response.json({ ok: true, permanent });
 });

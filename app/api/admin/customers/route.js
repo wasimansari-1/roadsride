@@ -24,10 +24,12 @@ export const GET = adminOnly(async (req) => {
     { $sort: { lastOrder: -1 } },
     { $limit: 500 },
   ];
+  const match = { deleted: { $ne: true } };
   if (q) {
     const esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    pipeline.unshift({ $match: { $or: [{ "customer.name": { $regex: esc, $options: "i" } }, { "customer.phone": { $regex: esc } }] } });
+    match.$or = [{ "customer.name": { $regex: esc, $options: "i" } }, { "customer.phone": { $regex: esc } }];
   }
+  pipeline.unshift({ $match: match });
   const list = await db.collection("orders").aggregate(pipeline).toArray();
   return Response.json({ customers: list.map((c) => ({ ...c, phone: c._id })) });
 });

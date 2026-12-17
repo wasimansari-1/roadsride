@@ -227,8 +227,8 @@ export default function Checkout() {
                   <input id="co-phone" inputMode="numeric" autoComplete="tel-national" value={form.phone} onChange={set("phone")} className="input rounded-l-none" />
                 </div>
               </Field>
-              <Field id="email" label="Email (optional)" error={errors.email} className="sm:col-span-2">
-                <input id="co-email" type="email" autoComplete="email" value={form.email} onChange={set("email")} className="input" />
+              <Field id="email" label="Email (for order confirmation)" error={errors.email} className="sm:col-span-2">
+                <input id="co-email" type="email" autoComplete="email" value={form.email} onChange={set("email")} placeholder="Optional — get order & unit details on email" className="input" />
               </Field>
             </div>
           </fieldset>
@@ -272,25 +272,45 @@ export default function Checkout() {
               {methods.map((m) => {
                 const on = method === m;
                 const mt = computeTotals(lines, settings, coupon, m);
+                const onlineOffer = m === "ONLINE" ? ((settings.prepaidOfferText || "").trim() || (mt.prepaidDiscount > 0 ? `Pay Online & Get Extra ${settings.prepaidDiscountPercent}% OFF` : "")) : "";
+                const hasOffer = m === "ONLINE" && (!!onlineOffer || mt.prepaidDiscount > 0);
                 return (
-                  <label key={m} className={`block cursor-pointer rounded-lg border-2 p-4 transition-colors ${on ? "border-ink bg-brand-50" : "border-line bg-white hover:border-ink/30"}`}>
+                  <label
+                    key={m}
+                    className={`block cursor-pointer rounded-lg border-2 p-4 transition-all ${
+                      hasOffer
+                        ? on
+                          ? "border-emerald-600 bg-gradient-to-r from-emerald-50 via-amber-50/70 to-brand-50 shadow-sm"
+                          : "border-emerald-400/70 bg-gradient-to-r from-emerald-50/60 via-amber-50/40 to-white hover:border-emerald-600"
+                        : on
+                          ? "border-ink bg-brand-50"
+                          : "border-line bg-white hover:border-ink/30"
+                    }`}
+                  >
                     <span className="flex items-start gap-3">
-                      <input type="radio" name="pay" checked={on} onChange={() => setMethod(m)} className="mt-1 accent-ink" />
+                      <input type="radio" name="pay" checked={on} onChange={() => setMethod(m)} className="mt-1 accent-emerald-600" />
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-semibold">
                           {m === "ONLINE" ? (
-                            <CreditCard className="h-4 w-4" />
+                            <CreditCard className={`h-4 w-4 ${hasOffer ? "text-emerald-700" : ""}`} />
                           ) : m === "COD_ADVANCE" ? (
                             <CircleCheck className="h-4 w-4 text-ok" />
                           ) : (
                             <Banknote className="h-4 w-4" />
                           )}
                           {m === "ONLINE" ? "Pay online" : m === "COD_ADVANCE" ? "COD Booking Amount" : "Cash on Delivery"}
+                          {onlineOffer && (
+                            <span className="rr-pay-blink inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-amber-500 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-white shadow-sm">
+                              ✨ {onlineOffer}
+                            </span>
+                          )}
                           {m === "ONLINE" && mt.prepaidDiscount > 0 && (
-                            <span className="rounded bg-ok px-1.5 py-0.5 text-[11px] font-bold text-white">Extra {settings.prepaidDiscountPercent}% off</span>
+                            <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                              Save {inr(mt.prepaidDiscount)}
+                            </span>
                           )}
                         </span>
-                        <span className="mt-0.5 block text-sm text-muted">
+                        <span className="mt-1 block text-sm text-muted">
                           {m === "ONLINE"
                             ? "UPI, cards, net banking or wallets – secured by PayU."
                             : m === "COD_ADVANCE"
@@ -431,12 +451,28 @@ export default function Checkout() {
             <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
               <Row label="Subtotal" value={inr(subtotal)} />
               {t.discount > 0 && <Row label="Discount" value={`− ${inr(t.discount)}`} className="text-ok" />}
-              {t.prepaidDiscount > 0 && <Row label="Online payment discount" value={`− ${inr(t.prepaidDiscount)}`} className="text-ok" />}
+              {t.prepaidDiscount > 0 && (
+                <Row
+                  label={`Online payment discount (${settings.prepaidDiscountPercent}% off)`}
+                  value={`− ${inr(t.prepaidDiscount)}`}
+                  className="font-semibold text-ok"
+                />
+              )}
               <Row label="Delivery" value={t.shipping === 0 ? "Free" : inr(t.shipping)} />
               <div className="flex justify-between border-t border-line pt-3 text-base font-bold">
                 <dt>Total</dt>
                 <dd>{inr(t.total)}</dd>
               </div>
+              {method !== "ONLINE" && methods.includes("ONLINE") && settings.prepaidDiscountPercent > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMethod("ONLINE")}
+                  className="mt-2 flex w-full items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-left text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <span>✨ Pay online &amp; save {inr(computeTotals(lines, settings, coupon, "ONLINE").prepaidDiscount)} ({settings.prepaidDiscountPercent}% OFF)</span>
+                  <span className="underline">Switch</span>
+                </button>
+              )}
               {method === "COD_ADVANCE" && (
                 <>
                   <Row label="Pay now (booking)" value={inr(t.payNow)} />
