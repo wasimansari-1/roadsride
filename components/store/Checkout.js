@@ -76,6 +76,9 @@ export default function Checkout() {
     const m = [];
     if (settings.codEnabled) m.push(codMethod(lines, settings));
     if (settings.onlinePaymentEnabled) m.push("ONLINE");
+    if (settings.defaultPaymentMethod === "ONLINE" && m.includes("ONLINE")) {
+      return ["ONLINE", ...m.filter((x) => x !== "ONLINE")];
+    }
     return m;
   }, [lines, settings]);
   const [method, setMethod] = useState(methods[0] || "COD");

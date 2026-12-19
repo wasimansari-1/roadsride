@@ -51,6 +51,7 @@ export const PUT = adminOnly(async (req) => {
     return Response.json({ error: "“Delivered by” days must be the same or more than “Delivered from”" }, { status: 400 });
   }
   if (s.prepaidDiscountPercent !== undefined) s.prepaidDiscountPercent = Math.min(50, s.prepaidDiscountPercent);
+  if (b.defaultPaymentMethod !== undefined) s.defaultPaymentMethod = b.defaultPaymentMethod === "ONLINE" ? "ONLINE" : "COD";
   if (s.codAdvanceAmount !== undefined) s.codAdvanceAmount = Math.max(1, Math.min(5000, Math.round(s.codAdvanceAmount)));
   if (b.codAdvanceSlabs !== undefined) {
     // Booking amount by order total: up to 10 slabs, one per "up to" value, smallest first.

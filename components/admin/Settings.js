@@ -98,6 +98,38 @@ export default function Settings() {
             </span>
             <Toggle checked={s.codEnabled} onChange={(v) => setS((x) => ({ ...x, codEnabled: v }))} label="Accept orders" />
           </label>
+          <div className="rounded-lg border border-line p-3 text-sm">
+            <p className="font-medium">Default payment option at checkout</p>
+            <p className="mb-2.5 text-xs text-muted">Which option is pre-selected (and shown first) when a customer opens checkout</p>
+            <div className="grid gap-2 xs:grid-cols-2">
+              {[
+                ["COD", "Cash on Delivery"],
+                ["ONLINE", "Pay Online (Prepaid)"],
+              ].map(([val, label]) => {
+                const active = (s.defaultPaymentMethod || "COD") === val;
+                return (
+                  <label
+                    key={val}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                      active ? "border-ink bg-brand-50 text-ink" : "border-line bg-white text-ink-2 hover:border-ink/30"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="default-payment"
+                      checked={active}
+                      onChange={() => setS((x) => ({ ...x, defaultPaymentMethod: val }))}
+                      className="accent-ink"
+                    />
+                    <span>{label}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {(s.defaultPaymentMethod || "COD") === "ONLINE" && !s.onlinePaymentEnabled && (
+              <p className="mt-2 text-xs text-amber-800">Online payment is currently off below, so checkout will fall back to COD until you enable it.</p>
+            )}
+          </div>
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>
               <span className="font-medium">“You might also like” at checkout</span>
