@@ -14,7 +14,7 @@ export const PUT = adminOnly(async (req, { params }) => {
   const db = await getDb();
   try {
     const r = await db.collection("coupons").findOneAndUpdate({ _id: oid(id) }, { $set: c.data }, { returnDocument: "after" });
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return Response.json({ coupon: serialize(r) });
   } catch (e) {
     if (e.code === 11000) return Response.json({ error: "This code already exists" }, { status: 409 });
@@ -26,6 +26,6 @@ export const DELETE = adminOnly(async (req, { params }) => {
   const { id } = await params;
   const db = await getDb();
   await db.collection("coupons").deleteOne({ _id: oid(id) });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ ok: true });
 });

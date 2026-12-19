@@ -37,15 +37,24 @@ export default function Shop() {
     return [...out].sort((a, b) => (b.stock > 0) - (a.stock > 0));
   }, [products, cat, q, sort]);
 
+  function selectCat(nextCat) {
+    setCat(nextCat);
+    const params = new URLSearchParams();
+    if (nextCat) params.set("cat", nextCat);
+    if (q.trim()) params.set("q", q.trim());
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `/shop?${qs}` : "/shop");
+  }
+
   return (
     <>
       <PageHead title={cat || "All products"} subtitle="Accessories for cleaning, safety and comfort. Cash on Delivery available." crumbs={[{ label: "Shop" }]} />
       <div className="container-x pt-6 sm:pt-8">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-            <Chip active={!cat} onClick={() => setCat("")}>All</Chip>
+            <Chip active={!cat} onClick={() => selectCat("")}>All</Chip>
             {cats.map((c) => (
-              <Chip key={c} active={cat === c} onClick={() => setCat(c)}>
+              <Chip key={c} active={cat === c} onClick={() => selectCat(c)}>
                 {c}
               </Chip>
             ))}

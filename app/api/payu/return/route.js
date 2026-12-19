@@ -16,5 +16,5 @@ export async function POST(req) {
     console.error("PayU return error", e);
   }
   // 303 turns PayU's POST into a normal page load of the order page.
-  return new Response(null, { status: 303, headers: { Location: orderId ? `/#/order/${orderId}` : "/#/track" } });
+  return new Response(null, { status: 303, headers: { Location: orderId ? `/order/${orderId}` : "/track" } });
 }

@@ -20,7 +20,7 @@ export const POST = adminOnly(async (req) => {
   const doc = { ...c.data, used: 0, createdAt: new Date() };
   try {
     const r = await db.collection("coupons").insertOne(doc);
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return Response.json({ coupon: serialize({ ...doc, _id: r.insertedId }) });
   } catch (e) {
     if (e.code === 11000) return Response.json({ error: "This code already exists" }, { status: 409 });

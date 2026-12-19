@@ -13,7 +13,7 @@ export default function ProductCard({ product, priority = false }) {
 
   return (
     <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-white transition-shadow hover:shadow-[0_8px_30px_-12px_rgba(21,23,27,0.25)]">
-      <a href={`#/product/${product.slug}`} className="relative block aspect-square overflow-hidden bg-paper" aria-label={product.name}>
+      <a href={`/product/${product.slug}`} className="relative block aspect-square overflow-hidden bg-paper" aria-label={product.name}>
         <Img
           src={product.images?.[0]}
           alt={product.name}
@@ -34,7 +34,7 @@ export default function ProductCard({ product, priority = false }) {
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <p className="mb-1 truncate text-[11px] font-medium tracking-wide text-muted uppercase sm:text-xs">{product.category}</p>
         <h3 className="mb-2 line-clamp-2 min-h-[2.5em] text-[13px] leading-[1.25] font-semibold sm:text-[15px]">
-          <a href={`#/product/${product.slug}`} className="hover:underline hover:decoration-brand hover:decoration-2 hover:underline-offset-2">
+          <a href={`/product/${product.slug}`} className="hover:underline hover:decoration-brand hover:decoration-2 hover:underline-offset-2">
             {product.name}
           </a>
         </h3>

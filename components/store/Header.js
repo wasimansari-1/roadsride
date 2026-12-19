@@ -7,11 +7,11 @@ import { Logo, Img } from "./ui";
 import { inr } from "@/lib/format";
 
 const NAV = [
-  { label: "Home", href: "#/", name: "home" },
-  { label: "Shop", href: "#/shop", name: "shop" },
-  { label: "Track Order", href: "#/track", name: "track" },
-  { label: "About", href: "#/about", name: "about" },
-  { label: "Contact", href: "#/contact", name: "contact" },
+  { label: "Home", href: "/", name: "home" },
+  { label: "Shop", href: "/shop", name: "shop" },
+  { label: "Track Order", href: "/track", name: "track" },
+  { label: "About", href: "/about", name: "about" },
+  { label: "Contact", href: "/contact", name: "contact" },
 ];
 
 export default function Header() {
@@ -45,7 +45,7 @@ export default function Header() {
             <Menu className="h-5 w-5" />
           </button>
 
-          <a href="#/" className="flex shrink-0 items-center" aria-label="RoadsRide home">
+          <a href="/" className="flex shrink-0 items-center" aria-label="RoadsRide home">
             <Logo priority className="h-8 w-auto xs:h-9 sm:h-10" />
           </a>
 
@@ -189,7 +189,7 @@ function MobileMenu({ onClose }) {
           <div className="mt-4 border-t border-line px-3 pt-4">
             <p className="eyebrow mb-3">Categories</p>
             {settings.categories.map((c) => (
-              <a key={c} href={`#/shop?cat=${encodeURIComponent(c)}`} onClick={onClose} className="block py-2 text-[15px] text-ink-2 hover:text-ink">
+              <a key={c} href={`/shop?cat=${encodeURIComponent(c)}`} onClick={onClose} className="block py-2 text-[15px] text-ink-2 hover:text-ink">
                 {c}
               </a>
             ))}
@@ -260,7 +260,7 @@ function SearchOverlay({ onClose }) {
           {!q.trim() && <p className="px-3 pt-2 pb-1 text-xs font-medium text-muted uppercase">Popular</p>}
           {results.length === 0 && <p className="px-3 py-8 text-center text-muted">No products match “{q}”.</p>}
           {results.map((p) => (
-            <a key={p.slug} href={`#/product/${p.slug}`} className="flex items-center gap-3 rounded-lg p-2 hover:bg-brand-50">
+            <a key={p.slug} href={`/product/${p.slug}`} className="flex items-center gap-3 rounded-lg p-2 hover:bg-brand-50">
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-paper">
                 <Img src={p.images?.[0]} alt="" sizes="56px" />
               </div>

@@ -21,7 +21,7 @@ export const PUT = adminOnly(async (req, { params }) => {
     if (body.stock !== undefined) set.stock = Math.max(0, Math.round(Number(body.stock) || 0));
     set.updatedAt = new Date();
     const r = await db.collection("products").findOneAndUpdate({ _id: oid(id) }, { $set: set }, { returnDocument: "after" });
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return Response.json({ product: serialize(r) });
   }
 
@@ -32,7 +32,7 @@ export const PUT = adminOnly(async (req, { params }) => {
       .collection("products")
       .findOneAndUpdate({ _id: oid(id) }, { $set: { ...p.data, updatedAt: new Date() } }, { returnDocument: "after" });
     if (!r) return Response.json({ error: "Product not found" }, { status: 404 });
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return Response.json({ product: serialize(r) });
   } catch (e) {
     if (e.code === 11000) return Response.json({ error: "Another product already uses this URL slug" }, { status: 409 });
@@ -44,6 +44,6 @@ export const DELETE = adminOnly(async (req, { params }) => {
   const { id } = await params;
   const db = await getDb();
   await db.collection("products").deleteOne({ _id: oid(id) });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ ok: true });
 });

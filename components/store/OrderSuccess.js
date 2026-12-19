@@ -179,7 +179,7 @@ export default function OrderSuccess({ orderId }) {
         )}
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <a href="#/track" className="btn-primary">
+          <a href="/track" className="btn-primary">
             Track order
           </a>
           {wa && (
@@ -187,7 +187,7 @@ export default function OrderSuccess({ orderId }) {
               Confirm on WhatsApp
             </a>
           )}
-          <a href="#/shop" className="btn-ghost">
+          <a href="/shop" className="btn-ghost">
             Continue shopping
           </a>
         </div>

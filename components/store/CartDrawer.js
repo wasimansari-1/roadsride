@@ -73,12 +73,12 @@ export default function CartDrawer() {
             <ul className="flex-1 divide-y divide-line overflow-y-auto px-4 sm:px-5">
               {lines.map((l) => (
                 <li key={l.key} className="flex gap-3 py-4">
-                  <a href={`#/product/${l.slug}`} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-paper">
+                  <a href={`/product/${l.slug}`} className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-paper">
                     <Img src={l.image} alt={l.name} sizes="80px" />
                   </a>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-2">
-                      <a href={`#/product/${l.slug}`} className="line-clamp-2 text-sm leading-snug font-medium hover:underline">
+                      <a href={`/product/${l.slug}`} className="line-clamp-2 text-sm leading-snug font-medium hover:underline">
                         {l.name}
                       </a>
                       <button type="button" onClick={() => removeItem(l.key)} className="-mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-ink/5 hover:text-err" aria-label={`Remove ${l.name}`}>

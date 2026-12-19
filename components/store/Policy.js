@@ -101,7 +101,7 @@ export default function Policy({ page }) {
             ["privacy", "Privacy"],
             ["terms", "Terms"],
           ].map(([k, l]) => (
-            <a key={k} href={`#/policy/${k}`} className={`rounded-full border px-3 py-1.5 ${k === page ? "border-ink bg-ink text-white" : "border-line hover:border-ink/40"}`}>
+            <a key={k} href={`/policy/${k}`} className={`rounded-full border px-3 py-1.5 ${k === page ? "border-ink bg-ink text-white" : "border-line hover:border-ink/40"}`}>
               {l}
             </a>
           ))}

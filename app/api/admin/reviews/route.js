@@ -44,6 +44,6 @@ export const POST = adminOnly(async (req) => {
   if (r.error) return Response.json({ error: r.error }, { status: 400 });
   const doc = { helpful: 0, reports: 0, phone: "", source: "admin", status: "approved", ...r.data };
   const ins = await db.collection("reviews").insertOne(doc);
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ review: serialize({ ...doc, _id: ins.insertedId }) });
 });

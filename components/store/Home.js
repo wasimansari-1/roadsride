@@ -27,7 +27,7 @@ export default function Home() {
             eyebrow="Customer favourites"
             title="Most loved by drivers"
             action={
-              <a href="#/shop" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline">
+              <a href="/shop" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline">
                 View all <ArrowRight className="h-4 w-4" />
               </a>
             }
@@ -64,10 +64,10 @@ function Hero({ hero }) {
             Upgrade your ride with accessories made for performance, style and comfort. Cleaning kits, safety mirrors, phone mounts and more.
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a href="#/shop" className="btn-primary px-6 py-3.5 text-base">
+            <a href="/shop" className="btn-primary px-6 py-3.5 text-base">
               Shop all products <ArrowRight className="h-4 w-4" />
             </a>
-            <a href="#/track" className="btn-outline px-6 py-3.5 text-base">
+            <a href="/track" className="btn-outline px-6 py-3.5 text-base">
               Track your order
             </a>
           </div>
@@ -81,7 +81,7 @@ function Hero({ hero }) {
         </div>
 
         {hero && (
-          <a href={`#/product/${hero.slug}`} className="group relative block min-w-0">
+          <a href={`/product/${hero.slug}`} className="group relative block min-w-0">
             <div className="absolute -inset-3 -z-0 rounded-3xl bg-brand-100 sm:-inset-4" aria-hidden="true" />
             <div className="relative aspect-square overflow-hidden rounded-2xl border border-line bg-paper">
               <Img src={hero.images?.[0]} alt={hero.name} priority sizes="(max-width: 1024px) 100vw, 50vw" className="transition-transform duration-700 group-hover:scale-[1.02]" />
@@ -151,7 +151,7 @@ function Categories() {
         {cats.map((c) => (
           <a
             key={c.name}
-            href={`#/shop?cat=${encodeURIComponent(c.name)}`}
+            href={`/shop?cat=${encodeURIComponent(c.name)}`}
             className="group flex items-center gap-4 overflow-hidden rounded-xl border border-line bg-white p-3 transition-colors hover:border-ink/30 sm:flex-col sm:items-stretch sm:p-0"
           >
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-paper sm:aspect-[4/3] sm:h-auto sm:w-full sm:rounded-none">
@@ -226,7 +226,7 @@ function Spotlight({ product }) {
             <button type="button" className="btn-brand px-6 py-3.5 text-base" onClick={() => addToCart(product, { variant: v.label })}>
               Add to cart
             </button>
-            <a href={`#/product/${product.slug}`} className="btn border border-white/25 px-6 py-3.5 text-base text-white hover:border-white/60">
+            <a href={`/product/${product.slug}`} className="btn border border-white/25 px-6 py-3.5 text-base text-white hover:border-white/60">
               View details
             </a>
           </div>
@@ -277,7 +277,7 @@ function HelpBand({ settings }) {
               <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
             </a>
           )}
-          <a href="#/contact" className="btn border border-ink/20 bg-white/40 px-6 py-3.5 text-ink hover:bg-white/70">
+          <a href="/contact" className="btn border border-ink/20 bg-white/40 px-6 py-3.5 text-ink hover:bg-white/70">
             Contact us
           </a>
         </div>

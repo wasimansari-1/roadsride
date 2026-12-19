@@ -32,7 +32,7 @@ export const PATCH = adminOnly(async (req, { params }) => {
 
   const r = await db.collection("reviews").findOneAndUpdate({ _id: oid(id) }, { $set: set }, { returnDocument: "after" });
   if (!r) return Response.json({ error: "Review not found" }, { status: 404 });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ review: serialize(r) });
 });
 
@@ -40,6 +40,6 @@ export const DELETE = adminOnly(async (req, { params }) => {
   const { id } = await params;
   const db = await getDb();
   await db.collection("reviews").deleteOne({ _id: oid(id) });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ ok: true });
 });

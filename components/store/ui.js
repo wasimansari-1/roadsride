@@ -103,7 +103,7 @@ export function PageHead({ title, subtitle, crumbs }) {
       <div className="container-x py-8 sm:py-12">
         {crumbs && (
           <nav className="mb-3 flex flex-wrap items-center gap-1.5 text-sm text-muted" aria-label="Breadcrumb">
-            <a href="#/" className="hover:text-ink">Home</a>
+            <a href="/" className="hover:text-ink">Home</a>
             {crumbs.map((c) => (
               <span key={c.label} className="flex items-center gap-1.5">
                 <span aria-hidden="true">/</span>

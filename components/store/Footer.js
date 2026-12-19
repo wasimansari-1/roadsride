@@ -25,18 +25,18 @@ export default function Footer() {
         </div>
 
         <FooterCol title="Shop" className="lg:col-span-2">
-          <FLink href="#/shop">All products</FLink>
+          <FLink href="/shop">All products</FLink>
           {settings.categories.map((c) => (
-            <FLink key={c} href={`#/shop?cat=${encodeURIComponent(c)}`}>{c}</FLink>
+            <FLink key={c} href={`/shop?cat=${encodeURIComponent(c)}`}>{c}</FLink>
           ))}
         </FooterCol>
 
         <FooterCol title="Help" className="lg:col-span-2">
-          <FLink href="#/track">Track order</FLink>
-          <FLink href="#/policy/shipping">Shipping policy</FLink>
-          <FLink href="#/policy/refund">Returns & refunds</FLink>
-          <FLink href="#/policy/privacy">Privacy policy</FLink>
-          <FLink href="#/policy/terms">Terms & conditions</FLink>
+          <FLink href="/track">Track order</FLink>
+          <FLink href="/policy/shipping">Shipping policy</FLink>
+          <FLink href="/policy/refund">Returns &amp; refunds</FLink>
+          <FLink href="/policy/privacy">Privacy policy</FLink>
+          <FLink href="/policy/terms">Terms &amp; conditions</FLink>
         </FooterCol>
 
         <FooterCol title="Contact" className="lg:col-span-4">

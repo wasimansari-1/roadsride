@@ -144,7 +144,7 @@ export default function ProductForm({ id }) {
                   className="input"
                 />
               </F>
-              <F label="URL slug" hint={`Link: /#/product/${p.slug || "..."}`} className="sm:col-span-2">
+              <F label="URL slug" hint={`Link: /product/${p.slug || "..."}`} className="sm:col-span-2">
                 <input
                   value={p.slug}
                   onChange={(e) => {

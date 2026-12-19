@@ -69,6 +69,6 @@ export const PUT = adminOnly(async (req) => {
     return Response.json({ error: "Offer pop-up: create an active coupon with this code first (Coupons → New coupon)" }, { status: 400 });
   }
   await db.collection("settings").updateOne({ _id: "store" }, { $set: s }, { upsert: true });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ settings: await withPayu(db) });
 });

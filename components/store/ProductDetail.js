@@ -71,9 +71,9 @@ export default function ProductDetail({ slug }) {
     <>
       <div className="container-x pt-4 sm:pt-6">
         <nav className="flex min-w-0 items-center gap-1.5 text-sm text-muted" aria-label="Breadcrumb">
-          <a href="#/" className="shrink-0 hover:text-ink">Home</a>
+          <a href="/" className="shrink-0 hover:text-ink">Home</a>
           <span aria-hidden="true">/</span>
-          <a href={`#/shop?cat=${encodeURIComponent(product.category)}`} className="shrink-0 hover:text-ink">
+          <a href={`/shop?cat=${encodeURIComponent(product.category)}`} className="shrink-0 hover:text-ink">
             {product.category || "Shop"}
           </a>
           <span aria-hidden="true">/</span>

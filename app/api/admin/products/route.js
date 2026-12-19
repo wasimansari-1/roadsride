@@ -22,7 +22,7 @@ export const POST = adminOnly(async (req) => {
   const doc = { ...p.data, sold: 0, createdAt: now, updatedAt: now };
   try {
     const r = await db.collection("products").insertOne(doc);
-    revalidatePath("/");
+    revalidatePath("/", "layout");
     return Response.json({ product: serialize({ ...doc, _id: r.insertedId }) });
   } catch (e) {
     if (e.code === 11000) return Response.json({ error: "Another product already uses this URL slug" }, { status: 409 });

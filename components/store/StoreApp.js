@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import dynamic from "next/dynamic";
-import { StoreContext, parseHash, go, cartKey } from "./context";
+import { StoreContext, cartKey } from "./context";
+import { parsePath, normalizeStoreUrl } from "@/lib/routes";
 import Header from "./Header";
 import Footer from "./Footer";
 import Home from "./Home";
@@ -50,8 +51,8 @@ function cartReducer(state, action) {
   }
 }
 
-export default function StoreApp({ initialProducts, settings, offers = [] }) {
-  const [route, setRoute] = useState({ name: "home", param: "", rest: [], query: {} });
+export default function StoreApp({ initialProducts, settings, offers = [], initialRoute }) {
+  const [route, setRoute] = useState(() => initialRoute || { name: "home", param: "", rest: [], query: {} });
   const [cart, dispatch] = useReducer(cartReducer, []);
   const [cartLoaded, setCartLoaded] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -78,25 +79,66 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
   }, []);
   const products = initialProducts;
 
-  // Router: listen to the hash so back/forward buttons work like a normal site.
+  const navigate = useCallback((url, replace = false) => {
+    const target = normalizeStoreUrl(url);
+    const current = window.location.pathname + window.location.search;
+    if (target !== current) {
+      window.history[replace ? "replaceState" : "pushState"](null, "", target);
+    }
+    setRoute(parsePath(window.location.pathname, window.location.search));
+    setCartOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
+  // Router: clean URLs via History API so back/forward and direct links work without #.
   useEffect(() => {
-    // Old links like /#/admin/orders now live at /admin/orders.
     const legacyAdmin = () => {
       const m = window.location.hash.match(/^#\/admin(\/.*)?$/);
       if (m) window.location.replace(`/admin${m[1] || ""}`);
       return !!m;
     };
     if (legacyAdmin()) return;
+
+    if (window.location.hash.startsWith("#/")) {
+      window.history.replaceState(null, "", normalizeStoreUrl(window.location.hash.slice(1)));
+    }
+    setRoute(parsePath(window.location.pathname, window.location.search));
+
+    const onPop = () => {
+      setRoute(parsePath(window.location.pathname, window.location.search));
+      setCartOpen(false);
+    };
     const onHash = () => {
       if (legacyAdmin()) return;
-      setRoute(parseHash(window.location.hash));
-      setCartOpen(false);
-      window.scrollTo({ top: 0, behavior: "instant" });
+      if (window.location.hash.startsWith("#/")) {
+        navigate(window.location.hash.slice(1), true);
+      }
     };
-    setRoute(parseHash(window.location.hash));
+    const onClick = (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target.closest?.("a[href]");
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const href = a.getAttribute("href");
+      if (!href) return;
+      if (href.startsWith("#/")) {
+        e.preventDefault();
+        navigate(href.slice(1));
+        return;
+      }
+      if (!href.startsWith("/") || href.startsWith("//") || /^\/(admin|api)(\/|\?|$)/.test(href)) return;
+      e.preventDefault();
+      navigate(href);
+    };
+
+    window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onHash);
+      document.removeEventListener("click", onClick);
+    };
+  }, [navigate]);
 
   useEffect(() => {
     try {
@@ -163,7 +205,7 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
       bySlug,
       settings,
       route,
-      go,
+      go: navigate,
       cart,
       lines,
       cartCount: lines.reduce((s, l) => s + l.qty, 0),
@@ -184,7 +226,7 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
       openAccount: () => (customer ? setAccountOpen(true) : setLogin({})),
       logout,
     }),
-    [products, bySlug, settings, offers, route, cart, lines, addToCart, cartOpen, notify, customer, channels, openLogin, logout]
+    [products, bySlug, settings, offers, route, navigate, cart, lines, addToCart, cartOpen, notify, customer, channels, openLogin, logout]
   );
 
 
@@ -194,7 +236,7 @@ export default function StoreApp({ initialProducts, settings, offers = [] }) {
       view = <Home />;
       break;
     case "shop":
-      view = <Shop key={route.query.cat || "all"} />;
+      view = <Shop key={`${route.query.cat || "all"}|${route.query.q || ""}`} />;
       break;
     case "product":
       view = <ProductDetail key={route.param} slug={route.param} />;
