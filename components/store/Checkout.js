@@ -11,6 +11,7 @@ import { checkoutSuggestions } from "@/lib/related";
 import { COUPON_KEY, offersFor } from "./Offers";
 import { inr, INDIAN_STATES } from "@/lib/format";
 import { computeTotals, couponProblem, couponText, codMethod } from "@/lib/pricing";
+import { stateFromPincodePrefix } from "@/lib/pincode";
 
 const ADDED_HERE_KEY = "rr_checkout_added";
 const OfferPopup = dynamic(() => import("./OfferPopup"), { ssr: false });
@@ -29,6 +30,45 @@ export default function Checkout() {
   const [couponLoading, setCouponLoading] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
+  const pinAbort = useRef(null);
+  const lastAutoCity = useRef("");
+
+  const lookupPincode = useCallback(async (pin) => {
+    if (!/^[1-9]\d{5}$/.test(pin)) return;
+    const instant = stateFromPincodePrefix(pin);
+    if (instant) {
+      setForm((f) => ({ ...f, state: instant }));
+      setErrors((x) => (x.state ? { ...x, state: "" } : x));
+    }
+    pinAbort.current?.abort();
+    const ctrl = new AbortController();
+    pinAbort.current = ctrl;
+    setPinBusy(true);
+    try {
+      const r = await fetch(`/api/pincode?code=${pin}`, { signal: ctrl.signal });
+      const d = await r.json();
+      if (!r.ok) return;
+      setForm((f) => {
+        const next = { ...f };
+        if (d.state) next.state = d.state;
+        if (d.city && (!f.city.trim() || f.city === lastAutoCity.current)) {
+          next.city = d.city;
+          lastAutoCity.current = d.city;
+        }
+        return next;
+      });
+      setErrors((x) => ({
+        ...x,
+        ...(d.state ? { state: "" } : {}),
+        ...(d.city ? { city: "" } : {}),
+      }));
+    } catch {
+      // Ignore abort / network errors; instant prefix state remains applied.
+    } finally {
+      if (pinAbort.current === ctrl) setPinBusy(false);
+    }
+  }, []);
 
   // Payment options decided by the admin's settings (online ones need the gateway keys on the server).
   // Cash on Delivery needs a booking amount when the cart has a product marked for it.
@@ -47,9 +87,13 @@ export default function Checkout() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(ADDR_KEY) || "null");
-      if (saved) setForm({ ...EMPTY, ...saved });
+      if (saved) {
+        setForm({ ...EMPTY, ...saved });
+        if (/^[1-9]\d{5}$/.test(saved.pincode || "") && !saved.state) lookupPincode(saved.pincode);
+      }
     } catch {}
-  }, []);
+    return () => pinAbort.current?.abort();
+  }, [lookupPincode]);
 
   const t = useMemo(() => computeTotals(lines, settings, coupon, method), [lines, settings, coupon, method]);
 
@@ -131,7 +175,10 @@ export default function Checkout() {
   const set = (k) => (e) => {
     let v = e.target.value;
     if (k === "phone") v = v.replace(/\D/g, "").slice(0, 10);
-    if (k === "pincode") v = v.replace(/\D/g, "").slice(0, 6);
+    if (k === "pincode") {
+      v = v.replace(/\D/g, "").slice(0, 6);
+      if (v.length === 6) lookupPincode(v);
+    }
     setForm((f) => ({ ...f, [k]: v }));
     if (errors[k]) setErrors((x) => ({ ...x, [k]: "" }));
   };
@@ -258,7 +305,14 @@ export default function Checkout() {
                 <input id="co-city" autoComplete="address-level2" value={form.city} onChange={set("city")} className="input" />
               </Field>
               <Field id="pincode" label="Pincode" error={errors.pincode}>
-                <input id="co-pincode" inputMode="numeric" autoComplete="postal-code" value={form.pincode} onChange={set("pincode")} className="input" />
+                <div className="relative">
+                  <input id="co-pincode" inputMode="numeric" autoComplete="postal-code" value={form.pincode} onChange={set("pincode")} className="input pr-9" />
+                  {pinBusy && (
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted">
+                      <Spinner className="h-4 w-4" />
+                    </span>
+                  )}
+                </div>
               </Field>
               <Field id="state" label="State" error={errors.state} className="sm:col-span-2">
                 <select id="co-state" value={form.state} onChange={set("state")} className="input">
