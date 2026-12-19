@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Search, Download, Phone, MessageCircle, Printer, Trash2, ChevronLeft, ChevronRight, Calendar, RotateCcw } from "lucide-react";
+import { Search, Download, Phone, MessageCircle, Printer, Trash2, ChevronLeft, ChevronRight, Calendar, RotateCcw, Pencil, Plus, X } from "lucide-react";
 import { useStore } from "../store/context";
 import { api, downloadCsv } from "./api";
 import { AdminHead, Loading, ErrorBox, StatusBadge, Empty, Modal } from "./shared";
 import { Img, Spinner } from "../store/ui";
-import { inr, fmtDate, STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL } from "@/lib/format";
+import { inr, fmtDate, STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, INDIAN_STATES } from "@/lib/format";
 
 const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled", "returned", "payment_pending"];
 
@@ -299,20 +299,197 @@ export default function Orders() {
   );
 }
 
+function StringListEditor({ label, items, onChange, placeholder }) {
+  const list = Array.isArray(items) ? items : [];
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-xs font-medium text-ink-2">{label}</span>
+        <button
+          type="button"
+          onClick={() => onChange([...list, ""])}
+          className="inline-flex items-center gap-0.5 text-xs font-semibold text-indigo-700 hover:underline"
+        >
+          <Plus className="h-3 w-3" /> Add
+        </button>
+      </div>
+      {list.length === 0 ? (
+        <p className="text-xs text-muted">None</p>
+      ) : (
+        <div className="space-y-1.5">
+          {list.map((val, idx) => (
+            <div key={idx} className="flex items-center gap-1.5">
+              <input
+                value={val}
+                maxLength={120}
+                placeholder={placeholder}
+                onChange={(e) => onChange(list.map((x, j) => (j === idx ? e.target.value : x)))}
+                className="input py-1 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => onChange(list.filter((_, j) => j !== idx))}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted hover:bg-rose-50 hover:text-err"
+                aria-label={`Remove ${label}`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
   const { notify, settings } = useStore();
+  const c = order.customer || {};
+  const [editing, setEditing] = useState(false);
+  const [dirtyDetails, setDirtyDetails] = useState(false);
+  const [catalog, setCatalog] = useState([]);
+
   const [status, setStatus] = useState(order.status);
+  const [paymentMethod, setPaymentMethod] = useState(order.paymentMethod || "COD");
+  const [paymentStatus, setPaymentStatus] = useState(order.paymentStatus || "pending");
   const [courier, setCourier] = useState(order.courier || "");
   const [tracking, setTracking] = useState(order.trackingNumber || "");
   const [adminNote, setAdminNote] = useState(order.adminNote || "");
+
+  const [cust, setCust] = useState({
+    name: c.name || "",
+    phone: c.phone || "",
+    email: c.email || "",
+    address: c.address || "",
+    landmark: c.landmark || "",
+    city: c.city || "",
+    state: c.state || "",
+    pincode: c.pincode || "",
+  });
+  const [note, setNote] = useState(order.note || "");
+  const [items, setItems] = useState(() =>
+    (order.items || []).map((it) => ({
+      ...it,
+      includes: [...(it.includes || [])],
+      gifts: [...(it.gifts || [])],
+    }))
+  );
+  const [pricing, setPricing] = useState({
+    coupon: order.coupon || "",
+    subtotal: order.subtotal ?? 0,
+    discount: order.discount ?? 0,
+    prepaidDiscount: order.prepaidDiscount ?? 0,
+    shipping: order.shipping ?? 0,
+    total: order.total ?? 0,
+    amountPaid: order.amountPaid ?? 0,
+  });
   const [saving, setSaving] = useState(false);
-  const c = order.customer || {};
+
+  useEffect(() => {
+    if (!editing || catalog.length) return;
+    api("products")
+      .then((d) => setCatalog(d.products || []))
+      .catch(() => {});
+  }, [editing, catalog.length]);
+
+  function updateCust(k, v) {
+    setDirtyDetails(true);
+    setCust((x) => ({ ...x, [k]: k === "phone" ? v.replace(/\D/g, "").slice(0, 10) : k === "pincode" ? v.replace(/\D/g, "").slice(0, 6) : v }));
+  }
+
+  function updateItems(nextItems) {
+    setDirtyDetails(true);
+    setItems(nextItems);
+    const sub = nextItems.reduce((s, it) => s + (Number(it.price) || 0) * Math.max(1, Number(it.qty) || 1), 0);
+    setPricing((p) => {
+      const tot = Math.max(0, sub - (Number(p.discount) || 0) - (Number(p.prepaidDiscount) || 0) + (Number(p.shipping) || 0));
+      return { ...p, subtotal: sub, total: tot };
+    });
+  }
+
+  function updatePricing(k, v) {
+    setDirtyDetails(true);
+    setPricing((p) => {
+      const next = { ...p, [k]: k === "coupon" ? v.toUpperCase() : v };
+      if (k === "subtotal" || k === "discount" || k === "prepaidDiscount" || k === "shipping") {
+        next.total = Math.max(0, (Number(next.subtotal) || 0) - (Number(next.discount) || 0) - (Number(next.prepaidDiscount) || 0) + (Number(next.shipping) || 0));
+      }
+      return next;
+    });
+  }
+
+  function handlePaymentMethodChange(nextMethod) {
+    setPaymentMethod(nextMethod);
+    if (nextMethod === "COD" && paymentStatus === "pending") {
+      setPricing((p) => ({ ...p, amountPaid: 0 }));
+    }
+  }
+
+  function handlePaymentStatusChange(nextPayStatus) {
+    setPaymentStatus(nextPayStatus);
+    if (nextPayStatus === "paid") {
+      setPricing((p) => ({ ...p, amountPaid: Number(p.total) || 0 }));
+    } else if (nextPayStatus === "pending" || nextPayStatus === "failed") {
+      setPricing((p) => ({ ...p, amountPaid: 0 }));
+    }
+  }
+
+  function addCatalogProduct(slug) {
+    const prod = catalog.find((x) => x.slug === slug);
+    if (!prod) return;
+    const defPack = prod.variants?.[0];
+    updateItems([
+      ...items,
+      {
+        productId: prod._id,
+        slug: prod.slug,
+        name: prod.name,
+        sku: prod.sku || "",
+        image: prod.images?.[0] || "",
+        variant: defPack?.label || "",
+        price: defPack ? defPack.price : prod.price,
+        mrp: defPack ? defPack.mrp : prod.mrp,
+        includes: [...(defPack?.items || [])],
+        gifts: [...(defPack?.gifts || [])],
+        codAdvance: !!prod.codAdvance,
+        qty: 1,
+      },
+    ]);
+  }
 
   async function save() {
     setSaving(true);
     try {
-      const d = await api(`orders/${order._id}`, { method: "PATCH", body: { status, courier, trackingNumber: tracking, adminNote } });
+      const body = {
+        status,
+        paymentMethod,
+        paymentStatus,
+        amountPaid: Number(pricing.amountPaid) || 0,
+        courier,
+        trackingNumber: tracking,
+        adminNote,
+      };
+      if (dirtyDetails || editing) {
+        body.customer = cust;
+        body.note = note;
+        body.items = items.map((it) => ({
+          ...it,
+          qty: Math.max(1, Number(it.qty) || 1),
+          price: Math.max(0, Number(it.price) || 0),
+          includes: (it.includes || []).map((x) => x.trim()).filter(Boolean),
+          gifts: (it.gifts || []).map((x) => x.trim()).filter(Boolean),
+        }));
+        body.coupon = pricing.coupon;
+        body.subtotal = Number(pricing.subtotal) || 0;
+        body.discount = Number(pricing.discount) || 0;
+        body.prepaidDiscount = Number(pricing.prepaidDiscount) || 0;
+        body.shipping = Number(pricing.shipping) || 0;
+        body.total = Number(pricing.total) || 0;
+      }
+      const d = await api(`orders/${order._id}`, { method: "PATCH", body });
       onUpdated(d.order);
+      setEditing(false);
+      setDirtyDetails(false);
       notify("Order updated");
     } catch (e) {
       notify(e.message, "err");
@@ -358,9 +535,18 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
         {order.deleted && <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Deleted</span>}
         <span className="text-sm text-muted">{fmtDate(order.createdAt, true)}</span>
         <span className="text-sm text-muted">
-          · {PAY_METHOD_LABEL[order.paymentMethod] || order.paymentMethod} ·{" "}
-          <b className={PAY_TONE[order.paymentStatus]}>{PAY_STATUS_LABEL[order.paymentStatus] || order.paymentStatus}</b>
+          · {PAY_METHOD_LABEL[paymentMethod] || paymentMethod} ·{" "}
+          <b className={PAY_TONE[paymentStatus]}>{PAY_STATUS_LABEL[paymentStatus] || paymentStatus}</b>
         </span>
+        <button
+          type="button"
+          onClick={() => setEditing((v) => !v)}
+          className={`ml-auto inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            editing ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+          }`}
+        >
+          <Pencil className="h-3.5 w-3.5" /> {editing ? "Close edit mode" : "Edit customer, items & gifts"}
+        </button>
       </div>
       {order.payment?.txnid && (
         <div className="mt-3 rounded-lg border border-line bg-paper px-3 py-2 text-xs text-ink-2">
@@ -375,79 +561,242 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
         </div>
       )}
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div className="min-w-0 rounded-xl border border-line p-4">
-          <p className="mb-2 text-xs font-semibold text-muted uppercase">Customer</p>
-          <p className="font-semibold">{c.name}</p>
-          <p className="text-sm">+91 {c.phone}</p>
-          {c.email && <p className="text-sm break-all">{c.email}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <a href={`tel:+91${c.phone}`} className="btn-outline px-3 py-1.5 text-xs">
-              <Phone className="h-3.5 w-3.5" /> Call
-            </a>
-            <a href={`https://wa.me/91${c.phone}?text=${waMsg}`} target="_blank" rel="noopener noreferrer" className="btn-outline px-3 py-1.5 text-xs">
-              <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-            </a>
+      {editing ? (
+        <div className="mt-5 space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-3 rounded-xl border border-indigo-200 bg-paper/50 p-4">
+              <p className="text-xs font-semibold text-indigo-700 uppercase">Customer details</p>
+              <div>
+                <label className="label">Full name</label>
+                <input value={cust.name} maxLength={80} onChange={(e) => updateCust("name", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Mobile number (10 digits)</label>
+                <input inputMode="numeric" value={cust.phone} onChange={(e) => updateCust("phone", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Email</label>
+                <input type="email" value={cust.email} maxLength={120} onChange={(e) => updateCust("email", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Customer note</label>
+                <input value={note} maxLength={300} onChange={(e) => { setDirtyDetails(true); setNote(e.target.value); }} className="input py-1.5 text-sm" />
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-indigo-200 bg-paper/50 p-4">
+              <p className="text-xs font-semibold text-indigo-700 uppercase">Shipping address</p>
+              <div>
+                <label className="label">Address</label>
+                <textarea rows={2} value={cust.address} maxLength={300} onChange={(e) => updateCust("address", e.target.value)} className="input resize-y py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Landmark</label>
+                <input value={cust.landmark} maxLength={120} onChange={(e) => updateCust("landmark", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label">City</label>
+                  <input value={cust.city} maxLength={60} onChange={(e) => updateCust("city", e.target.value)} className="input py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label className="label">Pincode</label>
+                  <input inputMode="numeric" value={cust.pincode} onChange={(e) => updateCust("pincode", e.target.value)} className="input py-1.5 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="label">State</label>
+                <select value={cust.state} onChange={(e) => updateCust("state", e.target.value)} className="input py-1.5 text-sm">
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st}>{st}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-indigo-200 bg-paper/50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-indigo-700 uppercase">Order items, units &amp; free gifts</p>
+              <div className="flex flex-wrap gap-2">
+                {catalog.length > 0 && (
+                  <select
+                    value=""
+                    onChange={(e) => e.target.value && addCatalogProduct(e.target.value)}
+                    className="input w-auto py-1 text-xs"
+                    aria-label="Add product from catalog"
+                  >
+                    <option value="">+ Add from catalog...</option>
+                    {catalog.map((p) => (
+                      <option key={p._id} value={p.slug}>{p.name} ({inr(p.price)})</option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => updateItems([...items, { name: "", variant: "", sku: "", qty: 1, price: 0, includes: [], gifts: [] }])}
+                  className="btn-outline px-2.5 py-1 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add item
+                </button>
+              </div>
+            </div>
+
+            {items.map((it, idx) => {
+              const setIt = (patch) => updateItems(items.map((x, j) => (j === idx ? { ...x, ...patch } : x)));
+              return (
+                <div key={idx} className="space-y-3 rounded-lg border border-line bg-white p-3">
+                  <div className="flex items-start gap-2">
+                    <div className="grid flex-1 gap-2 sm:grid-cols-6">
+                      <div className="sm:col-span-3">
+                        <label className="mb-1 block text-[11px] font-medium text-muted">Item name</label>
+                        <input value={it.name} maxLength={160} onChange={(e) => setIt({ name: e.target.value })} className="input py-1.5 text-sm" />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-[11px] font-medium text-muted">Pack / Variant</label>
+                        <input value={it.variant || ""} maxLength={60} onChange={(e) => setIt({ variant: e.target.value })} className="input py-1.5 text-sm" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-muted">SKU</label>
+                        <input value={it.sku || ""} maxLength={40} onChange={(e) => setIt({ sku: e.target.value })} className="input py-1.5 text-sm" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-muted">Qty</label>
+                        <input type="number" min={1} max={99} value={it.qty} onChange={(e) => setIt({ qty: Math.max(1, parseInt(e.target.value || "1", 10)) })} className="input py-1.5 text-sm" />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-[11px] font-medium text-muted">Unit price (₹)</label>
+                        <input type="number" min={0} value={it.price} onChange={(e) => setIt({ price: Math.max(0, Number(e.target.value || 0)) })} className="input py-1.5 text-sm" />
+                      </div>
+                      <div className="flex items-end sm:col-span-3">
+                        <p className="text-xs font-semibold text-ink-2">Line total: {inr((Number(it.qty) || 1) * (Number(it.price) || 0))}</p>
+                      </div>
+                    </div>
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => updateItems(items.filter((_, j) => j !== idx))}
+                        className="mt-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-rose-50 hover:text-err"
+                        aria-label="Remove item"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid gap-3 border-t border-line pt-2.5 sm:grid-cols-2">
+                    <StringListEditor label="Units included" items={it.includes} onChange={(v) => setIt({ includes: v })} placeholder="e.g. 2 Pieces Microfiber Cloth" />
+                    <StringListEditor label="Free gifts" items={it.gifts} onChange={(v) => setIt({ gifts: v })} placeholder="e.g. 1 Car Wash Mitt" />
+                  </div>
+                </div>
+              );
+            })}
+
+            <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-3">
+              <div>
+                <label className="label">Coupon code</label>
+                <input value={pricing.coupon} maxLength={30} onChange={(e) => updatePricing("coupon", e.target.value)} className="input py-1.5 font-mono text-sm uppercase" />
+              </div>
+              <div>
+                <label className="label">Subtotal (₹)</label>
+                <input type="number" min={0} value={pricing.subtotal} onChange={(e) => updatePricing("subtotal", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Coupon discount (₹)</label>
+                <input type="number" min={0} value={pricing.discount} onChange={(e) => updatePricing("discount", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Online payment discount (₹)</label>
+                <input type="number" min={0} value={pricing.prepaidDiscount} onChange={(e) => updatePricing("prepaidDiscount", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Delivery charge (₹)</label>
+                <input type="number" min={0} value={pricing.shipping} onChange={(e) => updatePricing("shipping", e.target.value)} className="input py-1.5 text-sm" />
+              </div>
+              <div>
+                <label className="label">Final Total (₹)</label>
+                <input type="number" min={0} value={pricing.total} onChange={(e) => updatePricing("total", e.target.value)} className="input py-1.5 text-sm font-bold" />
+              </div>
+            </div>
           </div>
         </div>
-        <div className="min-w-0 rounded-xl border border-line p-4">
-          <p className="mb-2 text-xs font-semibold text-muted uppercase">Ship to</p>
-          <p className="text-sm leading-relaxed">
-            {c.address}
-            {c.landmark && (
-              <>
+      ) : (
+        <>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="min-w-0 rounded-xl border border-line p-4">
+              <p className="mb-2 text-xs font-semibold text-muted uppercase">Customer</p>
+              <p className="font-semibold">{c.name}</p>
+              <p className="text-sm">+91 {c.phone}</p>
+              {c.email && <p className="text-sm break-all">{c.email}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a href={`tel:+91${c.phone}`} className="btn-outline px-3 py-1.5 text-xs">
+                  <Phone className="h-3.5 w-3.5" /> Call
+                </a>
+                <a href={`https://wa.me/91${c.phone}?text=${waMsg}`} target="_blank" rel="noopener noreferrer" className="btn-outline px-3 py-1.5 text-xs">
+                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                </a>
+              </div>
+            </div>
+            <div className="min-w-0 rounded-xl border border-line p-4">
+              <p className="mb-2 text-xs font-semibold text-muted uppercase">Ship to</p>
+              <p className="text-sm leading-relaxed">
+                {c.address}
+                {c.landmark && (
+                  <>
+                    <br />
+                    Near {c.landmark}
+                  </>
+                )}
                 <br />
-                Near {c.landmark}
-              </>
-            )}
-            <br />
-            {c.city}, {c.state} – {c.pincode}
-          </p>
-          {order.note && <p className="mt-2 rounded-md bg-brand-50 px-2 py-1.5 text-sm">Note: {order.note}</p>}
-        </div>
-      </div>
-
-      <ul className="mt-5 divide-y divide-line rounded-xl border border-line">
-        {order.items.map((it, i) => (
-          <li key={i} className="flex items-center gap-3 p-3">
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-paper">
-              <Img src={it.image} alt="" sizes="48px" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-sm">{it.name}</p>
-              <p className="text-xs text-muted">
-                {it.variant && `${it.variant} · `}
-                {it.sku}
+                {c.city}, {c.state} – {c.pincode}
               </p>
-              {(it.includes?.length > 0 || it.gifts?.length > 0) && (
-                <ul className="mt-1 space-y-0.5 text-xs">
-                  {it.includes?.map((t) => <li key={t} className="text-ink-2">• {t}</li>)}
-                  {it.gifts?.map((t) => <li key={t} className="font-medium text-rose-700">🎁 Free: {t}</li>)}
-                </ul>
-              )}
+              {order.note && <p className="mt-2 rounded-md bg-brand-50 px-2 py-1.5 text-sm">Note: {order.note}</p>}
             </div>
-            <p className="shrink-0 text-right text-sm">
-              {it.qty} × {inr(it.price)}
-              <span className="block font-semibold">{inr(it.qty * it.price)}</span>
-            </p>
-          </li>
-        ))}
-        <li className="space-y-1 p-3 text-sm">
-          <div className="flex justify-between"><span className="text-muted">Subtotal</span><span>{inr(order.subtotal)}</span></div>
-          {order.discount > 0 && <div className="flex justify-between text-ok"><span>Discount ({order.coupon})</span><span>− {inr(order.discount)}</span></div>}
-          {order.prepaidDiscount > 0 && <div className="flex justify-between text-ok"><span>Online payment discount</span><span>− {inr(order.prepaidDiscount)}</span></div>}
-          <div className="flex justify-between"><span className="text-muted">Delivery</span><span>{order.shipping ? inr(order.shipping) : "Free"}</span></div>
-          <div className="flex justify-between pt-1 text-base font-bold"><span>Total</span><span>{inr(order.total)}</span></div>
-          {order.amountPaid > 0 && <div className="flex justify-between text-ok"><span>Paid online</span><span>{inr(order.amountPaid)}</span></div>}
-          {order.amountPaid > 0 && order.amountPaid < order.total && (
-            <div className="flex justify-between font-semibold"><span>Collect on delivery</span><span>{inr(order.total - order.amountPaid)}</span></div>
-          )}
-        </li>
-      </ul>
+          </div>
+
+          <ul className="mt-5 divide-y divide-line rounded-xl border border-line">
+            {order.items.map((it, i) => (
+              <li key={i} className="flex items-center gap-3 p-3">
+                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-paper">
+                  <Img src={it.image} alt="" sizes="48px" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm">{it.name}</p>
+                  <p className="text-xs text-muted">
+                    {it.variant && `${it.variant} · `}
+                    {it.sku}
+                  </p>
+                  {(it.includes?.length > 0 || it.gifts?.length > 0) && (
+                    <ul className="mt-1 space-y-0.5 text-xs">
+                      {it.includes?.map((t) => <li key={t} className="text-ink-2">• {t}</li>)}
+                      {it.gifts?.map((t) => <li key={t} className="font-medium text-rose-700">🎁 Free: {t}</li>)}
+                    </ul>
+                  )}
+                </div>
+                <p className="shrink-0 text-right text-sm">
+                  {it.qty} × {inr(it.price)}
+                  <span className="block font-semibold">{inr(it.qty * it.price)}</span>
+                </p>
+              </li>
+            ))}
+            <li className="space-y-1 p-3 text-sm">
+              <div className="flex justify-between"><span className="text-muted">Subtotal</span><span>{inr(order.subtotal)}</span></div>
+              {order.discount > 0 && <div className="flex justify-between text-ok"><span>Discount ({order.coupon})</span><span>− {inr(order.discount)}</span></div>}
+              {order.prepaidDiscount > 0 && <div className="flex justify-between text-ok"><span>Online payment discount</span><span>− {inr(order.prepaidDiscount)}</span></div>}
+              <div className="flex justify-between"><span className="text-muted">Delivery</span><span>{order.shipping ? inr(order.shipping) : "Free"}</span></div>
+              <div className="flex justify-between pt-1 text-base font-bold"><span>Total</span><span>{inr(order.total)}</span></div>
+              {order.amountPaid > 0 && <div className="flex justify-between text-ok"><span>Paid online</span><span>{inr(order.amountPaid)}</span></div>}
+              {order.amountPaid > 0 && order.amountPaid < order.total && (
+                <div className="flex justify-between font-semibold"><span>Collect on delivery</span><span>{inr(order.total - order.amountPaid)}</span></div>
+              )}
+            </li>
+          </ul>
+        </>
+      )}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor="od-status">Status</label>
+          <label className="label" htmlFor="od-status">Order Status</label>
           <select id="od-status" value={status} onChange={(e) => setStatus(e.target.value)} className="input">
             {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>{STATUS_LABEL[s]}</option>
@@ -456,10 +805,40 @@ function OrderDetail({ order, onClose, onUpdated, onDeleted }) {
           {(status === "cancelled" || status === "returned") && status !== order.status && <p className="mt-1 text-xs text-muted">Stock will be added back.</p>}
         </div>
         <div>
+          <label className="label" htmlFor="od-pay-method">Payment Method</label>
+          <select id="od-pay-method" value={paymentMethod} onChange={(e) => handlePaymentMethodChange(e.target.value)} className="input">
+            <option value="COD">Cash on Delivery (COD)</option>
+            <option value="ONLINE">Paid online (Prepaid)</option>
+            <option value="COD_ADVANCE">COD Booking Amount</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="od-pay-status">Payment Status</label>
+          <select id="od-pay-status" value={paymentStatus} onChange={(e) => handlePaymentStatusChange(e.target.value)} className="input">
+            {Object.entries(PAY_STATUS_LABEL).map(([k, lbl]) => (
+              <option key={k} value={k}>{lbl}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="od-paid">Amount paid (₹)</label>
+          <input
+            id="od-paid"
+            type="number"
+            min={0}
+            value={pricing.amountPaid}
+            onChange={(e) => setPricing((p) => ({ ...p, amountPaid: e.target.value }))}
+            className="input"
+          />
+          <p className="mt-1 text-xs text-muted">
+            Due on delivery: {inr(Math.max(0, (Number(pricing.total) || 0) - (Number(pricing.amountPaid) || 0)))}
+          </p>
+        </div>
+        <div>
           <label className="label" htmlFor="od-courier">Courier</label>
           <input id="od-courier" value={courier} onChange={(e) => setCourier(e.target.value)} placeholder="e.g. Delhivery, DTDC" className="input" />
         </div>
-        <div className="sm:col-span-2">
+        <div>
           <label className="label" htmlFor="od-track">Tracking number</label>
           <input id="od-track" value={tracking} onChange={(e) => setTracking(e.target.value)} className="input" />
         </div>

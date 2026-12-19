@@ -144,7 +144,17 @@ export async function POST(req) {
       if (coupon) await db.collection("coupons").updateOne({ _id: coupon._id }, { $inc: { used: 1 } });
       if (!online) await sendOrderEmails(order, settings);
       const pay = online ? await startPayment(db, order, req) : null;
-      return Response.json({ ok: true, orderId: order.orderId, total: order.total, payNow: order.payNow, pay });
+      return Response.json({
+        ok: true,
+        orderId: order.orderId,
+        subtotal: order.subtotal,
+        discount: order.discount,
+        prepaidDiscount: order.prepaidDiscount,
+        shipping: order.shipping,
+        total: order.total,
+        payNow: order.payNow,
+        pay,
+      });
     } catch (e) {
       if (e.code !== 11000) {
         console.error(e);

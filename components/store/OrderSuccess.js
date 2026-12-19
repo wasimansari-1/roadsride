@@ -144,22 +144,38 @@ export default function OrderSuccess({ orderId }) {
             ))}
           </ul>
         )}
-        {live && !waitingPay && !expired ? (
-          <p className="mt-4 text-base">
-            {live.paymentStatus === "paid" ? (
-              <>Paid online: <strong>{inr(live.amountPaid)}</strong></>
-            ) : live.paymentStatus === "advance_paid" ? (
-              <>Booking paid {inr(live.amountPaid)} · Pay on delivery: <strong>{inr(live.total - live.amountPaid)}</strong></>
-            ) : (
-              <>Amount to pay on delivery: <strong>{inr(live.total)}</strong></>
-            )}
-          </p>
-        ) : (
-          !live && info?.total !== undefined && (
-            <p className="mt-4 text-base">
-              Order total: <strong>{inr(info.total)}</strong>
-            </p>
-          )
+        {(live || info) && !waitingPay && !expired && (
+          <div className="mx-auto mt-5 max-w-md rounded-xl border border-line bg-paper p-4 text-left text-sm">
+            {(() => {
+              const o = live || info;
+              const sub = o.subtotal ?? o.total;
+              const disc = o.discount || 0;
+              const prep = o.prepaidDiscount || 0;
+              const ship = o.shipping || 0;
+              const saved = disc + prep;
+              return (
+                <dl className="space-y-1.5">
+                  <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{inr(sub)}</dd></div>
+                  {disc > 0 && <div className="flex justify-between text-ok"><dt>Coupon discount</dt><dd>− {inr(disc)}</dd></div>}
+                  {prep > 0 && <div className="flex justify-between font-medium text-ok"><dt>Online payment discount</dt><dd>− {inr(prep)}</dd></div>}
+                  <div className="flex justify-between"><dt className="text-muted">Delivery</dt><dd>{ship > 0 ? inr(ship) : "Free"}</dd></div>
+                  <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Final Total</dt><dd>{inr(o.total)}</dd></div>
+                  {saved > 0 && <p className="pt-1 text-xs font-semibold text-ok">Total saved: {inr(saved)}</p>}
+                  {live && (
+                    <p className="pt-1 text-xs text-muted">
+                      {live.paymentStatus === "paid" ? (
+                        <>Paid online: <strong className="text-ink">{inr(live.amountPaid)}</strong></>
+                      ) : live.paymentStatus === "advance_paid" ? (
+                        <>Booking paid {inr(live.amountPaid)} · Pay on delivery: <strong className="text-ink">{inr(live.total - live.amountPaid)}</strong></>
+                      ) : (
+                        <>Amount to pay on delivery: <strong className="text-ink">{inr(live.total)}</strong></>
+                      )}
+                    </p>
+                  )}
+                </dl>
+              );
+            })()}
+          </div>
         )}
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

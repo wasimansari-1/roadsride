@@ -140,6 +140,11 @@ export default function Settings() {
               className="input"
             />
           </Field>
+          {Number(s.prepaidDiscountPercent || 0) === 0 && /%|off|discount/i.test(s.prepaidOfferText || "") && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <strong>Note:</strong> Your “Extra discount for online payment (%)” above is currently <b>0%</b>. Set it to e.g. <b>5</b> so the discount is actually deducted from the customer&apos;s order total!
+            </p>
+          )}
           <label className="flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
             <span>
               <span className="font-medium">COD Booking Amount</span>

@@ -144,10 +144,21 @@ function OrderCard({ order }) {
             </li>
           ))}
         </ul>
-        <div className="flex justify-between border-t border-line pt-3 text-sm font-semibold">
-          <span>Total ({PAY_METHOD_LABEL[order.paymentMethod] || order.paymentMethod})</span>
-          <span>{inr(order.total)}</span>
-        </div>
+        <dl className="space-y-1.5 border-t border-line pt-3 text-sm">
+          {order.subtotal !== undefined && <div className="flex justify-between"><dt className="text-muted">Subtotal</dt><dd>{inr(order.subtotal)}</dd></div>}
+          {order.discount > 0 && <div className="flex justify-between text-ok"><dt>Coupon discount</dt><dd>− {inr(order.discount)}</dd></div>}
+          {order.prepaidDiscount > 0 && <div className="flex justify-between font-medium text-ok"><dt>Online payment discount</dt><dd>− {inr(order.prepaidDiscount)}</dd></div>}
+          {order.shipping !== undefined && <div className="flex justify-between"><dt className="text-muted">Delivery</dt><dd>{order.shipping > 0 ? inr(order.shipping) : "Free"}</dd></div>}
+          <div className="flex justify-between border-t border-line pt-2 text-base font-bold">
+            <dt>Final Total ({PAY_METHOD_LABEL[order.paymentMethod] || order.paymentMethod})</dt>
+            <dd>{inr(order.total)}</dd>
+          </div>
+          {(order.discount || 0) + (order.prepaidDiscount || 0) > 0 && (
+            <p className="text-right text-xs font-semibold text-ok">
+              Saved {inr((order.discount || 0) + (order.prepaidDiscount || 0))}
+            </p>
+          )}
+        </dl>
         {order.amountPaid > 0 && (
           <p className="mt-1 text-right text-xs text-muted">
             Paid online {inr(order.amountPaid)}

@@ -178,7 +178,18 @@ export default function Checkout() {
       if (!r.ok) throw new Error(d.error || "Could not place the order");
       sessionStorage.setItem(
         `rr_order_${d.orderId}`,
-        JSON.stringify({ orderId: d.orderId, total: d.total, name: form.name, phone: form.phone, items: lines.map((l) => ({ name: l.name, qty: l.qty, image: l.image, variant: l.variant, gifts: l.gifts })) })
+        JSON.stringify({
+          orderId: d.orderId,
+          subtotal: d.subtotal ?? subtotal,
+          discount: d.discount ?? t.discount,
+          prepaidDiscount: d.prepaidDiscount ?? t.prepaidDiscount,
+          shipping: d.shipping ?? t.shipping,
+          total: d.total,
+          paymentMethod: method,
+          name: form.name,
+          phone: form.phone,
+          items: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price, image: l.image, variant: l.variant, gifts: l.gifts })),
+        })
       );
       clearCart();
       if (d.pay) {
@@ -272,6 +283,7 @@ export default function Checkout() {
               {methods.map((m) => {
                 const on = method === m;
                 const mt = computeTotals(lines, settings, coupon, m);
+                const baseCodTotal = computeTotals(lines, settings, coupon, codMethod(lines, settings)).total;
                 const onlineOffer = m === "ONLINE" ? ((settings.prepaidOfferText || "").trim() || (mt.prepaidDiscount > 0 ? `Pay Online & Get Extra ${settings.prepaidDiscountPercent}% OFF` : "")) : "";
                 const hasOffer = m === "ONLINE" && (!!onlineOffer || mt.prepaidDiscount > 0);
                 return (
@@ -309,10 +321,18 @@ export default function Checkout() {
                               Save {inr(mt.prepaidDiscount)}
                             </span>
                           )}
+                          <span className="ml-auto text-sm font-bold">
+                            {m === "ONLINE" && mt.prepaidDiscount > 0 && baseCodTotal > mt.total && (
+                              <span className="mr-1.5 text-xs font-normal text-muted line-through">{inr(baseCodTotal)}</span>
+                            )}
+                            <span className={m === "ONLINE" && mt.prepaidDiscount > 0 ? "text-emerald-700" : ""}>{inr(mt.total)}</span>
+                          </span>
                         </span>
                         <span className="mt-1 block text-sm text-muted">
                           {m === "ONLINE"
-                            ? "UPI, cards, net banking or wallets – secured by PayU."
+                            ? mt.prepaidDiscount > 0
+                              ? `Pay ${inr(mt.total)} now (${settings.prepaidDiscountPercent}% online discount applied: −${inr(mt.prepaidDiscount)}) · UPI, cards, net banking.`
+                              : "UPI, cards, net banking or wallets – secured by PayU."
                             : m === "COD_ADVANCE"
                               ? `Cash on Delivery – pay ${inr(mt.payNow)} booking amount online now, the rest when the order arrives.`
                               : "Pay in cash or UPI when the order reaches you."}
@@ -450,7 +470,7 @@ export default function Checkout() {
 
             <dl className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
               <Row label="Subtotal" value={inr(subtotal)} />
-              {t.discount > 0 && <Row label="Discount" value={`− ${inr(t.discount)}`} className="text-ok" />}
+              {t.discount > 0 && <Row label={`Coupon discount${coupon?.code ? ` (${coupon.code})` : ""}`} value={`− ${inr(t.discount)}`} className="font-medium text-ok" />}
               {t.prepaidDiscount > 0 && (
                 <Row
                   label={`Online payment discount (${settings.prepaidDiscountPercent}% off)`}
@@ -460,9 +480,19 @@ export default function Checkout() {
               )}
               <Row label="Delivery" value={t.shipping === 0 ? "Free" : inr(t.shipping)} />
               <div className="flex justify-between border-t border-line pt-3 text-base font-bold">
-                <dt>Total</dt>
-                <dd>{inr(t.total)}</dd>
+                <dt>Final Total</dt>
+                <dd>
+                  {t.prepaidDiscount + t.discount > 0 && (
+                    <span className="mr-2 text-sm font-normal text-muted line-through">{inr(subtotal + t.shipping)}</span>
+                  )}
+                  {inr(t.total)}
+                </dd>
               </div>
+              {t.discount + t.prepaidDiscount > 0 && (
+                <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                  You save {inr(t.discount + t.prepaidDiscount)} on this order ({inr(subtotal + t.shipping)} → {inr(t.total)})
+                </div>
+              )}
               {method !== "ONLINE" && methods.includes("ONLINE") && settings.prepaidDiscountPercent > 0 && (
                 <button
                   type="button"
